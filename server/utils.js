@@ -61,7 +61,7 @@ function heroPerks(player) {
  * level growth, equipment, and active buffs (War Cry / Arcane Surge, Blessing).
  * @param {object} player
  * Origin and trait perks add DEF, crit chance and healing power.
- * @returns {{ atk:number, mag:number, def:number, res:number, crit:number, healMult:number }}
+ * @returns {{ atk:number, mag:number, def:number, res:number, crit:number, healMult:number, speedBonus:number }}
  */
 function getPlayerStats(player) {
     const cls    = CLASSES[player.class] ?? CLASSES.warrior;
@@ -82,6 +82,8 @@ function getPlayerStats(player) {
         res: cls.res + lvl * gains.res + bonus('resBonus') + bless,
         crit: perks.crit,
         healMult: perks.healMult,
+        // Walk-speed multiplier bonus (0.15 = +15%): Swift trait + any gear `speedBonus`
+        speedBonus: perks.speed + bonus('speedBonus'),
     };
 }
 
@@ -197,7 +199,7 @@ function publicPlayer(player) {
         level, xp, xpToLevel, gold, class: cls, color,
         inventory, equipment, facing,
         skin, hair, origin, trait, oath, companion,
-        speedBonus:  heroPerks(player).speed,
+        speedBonus:  getPlayerStats(player).speedBonus,
         stats:       getPlayerStats(player),
         attackRange: (CLASSES[cls] ?? CLASSES.warrior).attackRange,
         damageType:  (CLASSES[cls] ?? CLASSES.warrior).damageType,

@@ -55,16 +55,19 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 1. *Goblin Trouble*: defeat 3 Goblins.
 2. *Crown of Rot*: defeat the Goblin King (unlocked by quest 1).
 
+The Quest Log window (**K**) lists every quest as in progress, ready to turn in, available, completed or locked, with its objective, progress and reward.
+
 **Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, parties with voice chat, and arena matches between parties.
 
 ## Arena matches
 Left-click a player and choose **Challenge**, and the hero walks up and sends it. Each side is the player's party, or just the player when they're solo, so a party of 2 against a party of 2 is a 2v2. Both sides must be the same size (up to 4v4), in the same room, standing, and not already in a match. The challenged player answers for their side with Accept / Decline, and a challenge they don't answer expires after 20 seconds.
 
-On accept, the server saves where everyone stood, heals them to full and moves both sides into their own copy of **The Ashen Arena** (`arena:<matchId>`), team one on the left and team two on the right. After a 3-second countdown with no moving or attacking, the fight starts:
+On accept, the server saves where everyone stood, heals them to full and moves both sides into their own copy of **The Ashen Arena** (`arena:<matchId>`), team one on the left and team two on the right. Every skill and the basic attack come off cooldown, and each player gets 5 Health and 5 Mana Potions for the match. After a 3-second countdown with no moving or attacking, the fight starts:
 
 - Only the other side can be hurt. Heals, buffs and Revive work on your own side only.
 - A player dropped to 0 HP is down until a teammate revives them or the match ends. There's no respawn timer in the arena.
 - The match ends when everyone on one side is down or has left (a forfeit).
+- Arena potions are drunk before a player's own. Unused ones are taken back on leaving and are never saved to the account.
 - Everyone is healed and sent back to where they stood, and each winner gets 25 gold.
 
 The match rules live in `server/match.js`: the state machine, teams, spawn spots and the end check. The arena is a room template in `server/gameData.js`, with no exits or portals, and its sprites are in `public/sprites/world/` (`sky-arena`, `far-arena`, `ground-arena`, `arena-banner`).
@@ -94,7 +97,7 @@ Browsers only allow the microphone on `https://` pages or `localhost`, so voice 
 | Right-click or Esc while aiming | Put the skill away |
 | 1 / 2 | Health / mana potion |
 | ` (backtick) | Inventory |
-| K / L | Quests / stats panels |
+| K / L | Quest Log window / stats panel |
 | T | Toggle auto-battle |
 | V | Mute / unmute voice chat |
 | Enter | Focus chat (Enter again sends) |
