@@ -136,6 +136,12 @@ const AGGRO_IGNORE_MS = 5000;
 /** Gold for each player on the winning side of an arena match. */
 const ARENA_WIN_GOLD = 25;
 
+/**
+ * Consumables every arena participant receives for the match (item id → count).
+ * They are tagged `arenaSupply` and taken back when the player leaves the arena.
+ */
+const ARENA_SUPPLIES = { health_potion: 5, mana_potion: 5 };
+
 /** Monsters won't move closer than this to each other. */
 const MONSTER_SPACING = 28;
 
@@ -291,7 +297,16 @@ function restoreHero(player, hero) {
 }
 
 function saveHero(player) {
-    if (player.accountKey) accounts.setHero(player.accountKey, heroSnapshot(player));
+    if (!player.accountKey) return;
+    // Arena-match potions are temporary: they are never written to the account
+    const hero = heroSnapshot(player);
+    hero.inventory = withoutArenaSupplies(hero.inventory);
+    accounts.setHero(player.accountKey, hero);
+}
+
+/** A copy of an inventory without the temporary arena-match consumables. */
+function withoutArenaSupplies(inventory) {
+    return (inventory ?? []).filter(item => !item?.arenaSupply);
 }
 
 /** Tell everyone in the room about a player's HP. */
@@ -552,6 +567,27 @@ function settleChallenge(match, type, why) {
     socketOf(match.teams[0][0])?.emit('match:declined', { message: why });
 }
 
+/**
+ * Ready a player for an arena match (server-side, during the countdown):
+ *   - every skill (Q W E R) and the basic attack are off cooldown
+ *   - exactly ARENA_SUPPLIES potions are added to the bag, tagged as arena supplies
+ * Leftover supplies from an earlier match are cleared first so they never stack.
+ */
+function prepareForArena(player) {
+    player.skillCooldowns = {};
+    player.attackCooldown = 0;
+
+    player.inventory = withoutArenaSupplies(player.inventory);
+    for (const [itemId, count] of Object.entries(ARENA_SUPPLIES)) {
+        for (let i = 0; i < count; i++) player.inventory.push({ ...ITEMS[itemId], arenaSupply: true });
+    }
+}
+
+/** Take back any unused arena potions (match over, or leaving the game). */
+function clearArenaSupplies(player) {
+    player.inventory = withoutArenaSupplies(player.inventory);
+}
+
 /** Accepted: save where everyone stood, heal them, and move both sides into a fresh arena. */
 function startMatch(match) {
     const next = matchTransition(match, { type: 'accept', now: Date.now() });
@@ -568,6 +604,7 @@ function startMatch(match) {
         next.origins[id] = { room: p.room, x: p.x, facing: p.facing };
         Object.assign(p, { matchId: next.id, hp: p.maxHp, mp: p.maxMp, downed: false, downedUntil: 0, stunnedUntil: 0 });
         clearTimeout(p.downedTimer);
+        prepareForArena(p);   // before the move, so the arena game:state carries the new bag
         movePlayerToRoom(socket, p, arenaId, spots[id].x, spots[id].facing);
     }
 
@@ -575,6 +612,8 @@ function startMatch(match) {
         matchId: next.id,
         teams: next.teams.map(team => team.map(id => ({ id, name: players.get(id)?.name ?? 'Someone' }))),
         countdown: next.startsAt - Date.now(),
+        cooldownsReset: true,          // the server cleared every skill + attack cooldown
+        supplies: { ...ARENA_SUPPLIES },
     });
     setTimeout(() => {
         const current = matches.get(next.id);
@@ -612,6 +651,7 @@ function endMatch(match, winner, reason) {
         const socket = socketOf(id);
         if (!p || p.matchId !== match.id) return;
         Object.assign(p, { matchId: null, downed: false, downedUntil: 0, hp: p.maxHp, mp: p.maxMp });
+        clearArenaSupplies(p);   // the return-to-world game:state below carries the cleaned bag
         const won = t === winner;
         if (won) awardPlayer(p, 0, ARENA_WIN_GOLD);
         socket?.emit('match:ended', { ...result, won, gold: won ? ARENA_WIN_GOLD : 0 });
@@ -1723,7 +1763,9 @@ io.on('connection', (socket) => {
         const player = players.get(socket.id);
         if (!isActive(player)) return;
         if (isStunned(player)) { socket.emit('error:inventory', { message: 'You are stunned!' }); return; }
-        const idx = player.inventory.findIndex(i => i.id === itemId);
+        // Arena-match supplies are used before the player's own potions
+        let idx = player.inventory.findIndex(i => i.id === itemId && i.arenaSupply);
+        if (idx === -1) idx = player.inventory.findIndex(i => i.id === itemId);
         if (idx === -1) { socket.emit('error:inventory', { message: 'Item not in inventory.' }); return; }
         const item = player.inventory[idx];
         if (item.type !== 'consumable') return;
@@ -1855,6 +1897,7 @@ io.on('connection', (socket) => {
         if (player.room.startsWith('arena:')) {
             Object.assign(player, { downed: false, hp: player.maxHp, mp: player.maxMp });
         }
+        clearArenaSupplies(player);   // leaving mid-match never keeps the arena potions
         saveHero(player);
 
         io.to(player.room).emit('player:left', { playerId: socket.id });

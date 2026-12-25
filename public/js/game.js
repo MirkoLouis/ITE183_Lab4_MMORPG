@@ -73,8 +73,10 @@ class GameController {
 
         // UI gets read access to state plus inventory actions
         UI.init(() => this.state, {
-            useItem:   id => Network.useItem(id),
-            equipItem: id => Network.equipItem(id),
+            useItem:    id => Network.useItem(id),
+            equipItem:  id => Network.equipItem(id),
+            moveSpeed:  p => this.moveSpeed(p),        // Stats window shows the real walk speed
+            speedBonus: p => this.speedBonus(p),
         });
 
         // Input + layout
@@ -163,7 +165,7 @@ class GameController {
                 case '1': this.usePotion('health_potion'); break;
                 case '2': this.usePotion('mana_potion');   break;
                 case '`': UI.togglePanel('inventory'); e.preventDefault(); break;
-                case 'k': UI.togglePanel('quests');    break;
+                case 'k': UI.toggleQuestLog();         break;
                 case 'l': UI.togglePanel('stats');     break;
                 case 't': this.toggleAutoBattle();     break;
                 case 'v': this.voice.toggleMute();     break;
@@ -273,11 +275,13 @@ class GameController {
         document.querySelectorAll('#touch-menu [data-panel]').forEach(btn =>
             btn.addEventListener('click', () => {
                 setChat(false);
+                if (btn.dataset.panel === 'quests') { UI.closePanel(); UI.toggleQuestLog(); return; }
+                UI.closeQuestLog();
                 UI.togglePanel(btn.dataset.panel);
             }));
         chatBtn.addEventListener('click', () => {
             const open = !wrap.classList.contains('chat-open');
-            if (open) UI.closePanel();
+            if (open) { UI.closePanel(); UI.closeQuestLog(); }
             setChat(open);
             if (open) document.getElementById('chat-input').focus();
         });
@@ -491,7 +495,7 @@ class GameController {
         if (dx !== 0) {
             this.state.action = null;
             self.facing = dx < 0 ? 'left' : 'right';
-            self.x += dx * this.WALK_SPEED * (1 + (self.speedBonus ?? 0)) * dt;
+            self.x += dx * this.moveSpeed(self) * dt;
         } else if (this.state.action) {
             this._updateAction(self, dt);
         }
@@ -522,6 +526,19 @@ class GameController {
         }
     }
 
+    /**
+     * Walk-speed bonus (0.15 = +15%) from the server: Swift trait + gear.
+     * `stats` is refreshed on equipment / level / buff changes; `speedBonus` comes with the snapshot.
+     */
+    speedBonus(p) {
+        return p?.stats?.speedBonus ?? p?.speedBonus ?? 0;
+    }
+
+    /** A player's actual walk speed in px/s — used by movement and shown in the Stats window. */
+    moveSpeed(p) {
+        return this.WALK_SPEED * (1 + this.speedBonus(p));
+    }
+
     _sendPosition(self) {
         const x = Math.round(self.x);
         if (x === this._lastSent.x && self.facing === this._lastSent.facing) return;
@@ -535,7 +552,7 @@ class GameController {
     _walkToward(self, goalX, reach, dt) {
         const diff = goalX - self.x;
         if (Math.abs(diff) <= reach) return true;
-        const step = Math.min(this.WALK_SPEED * (1 + (self.speedBonus ?? 0)) * dt, Math.abs(diff) - reach);
+        const step = Math.min(this.moveSpeed(self) * dt, Math.abs(diff) - reach);
         self.x     += Math.sign(diff) * step;
         self.facing = diff < 0 ? 'left' : 'right';
         return Math.abs(goalX - self.x) <= reach + 0.5;
@@ -1350,6 +1367,17 @@ class GameController {
             S.match = { id: d.matchId, teams: ids, myTeam, startsAt };
             S.action = null;
             this._lastSent = { x: null, facing: null };
+
+            // The server reset every skill + basic attack cooldown; mirror it locally
+            if (d.cooldownsReset) {
+                S.skillCooldowns = {};
+                this._lastAttack = 0;
+                this._autoNextCast = 0;
+            }
+            if (d.supplies) {
+                const hp = d.supplies.health_potion ?? 0, mp = d.supplies.mana_potion ?? 0;
+                UI.addChatMessage(null, '', `🧪 Arena supplies: ${hp} Health + ${mp} Mana Potions (1 / 2). Unused ones are returned when you leave. All cooldowns reset.`, true);
+            }
 
             // Countdown, then auto-battle (if on) goes for the nearest enemy
             const enemyNames = d.teams[1 - myTeam].map(p => p.name).join(' & ');

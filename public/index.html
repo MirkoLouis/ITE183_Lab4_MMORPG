@@ -709,6 +709,94 @@
         .quest-item .q-desc { font-size: 0.82rem; color: var(--text-light); line-height: 1.45; }
         .quest-item .q-progress { font-size: 0.8rem; color: #ff8070; margin-top: 0.35rem; }
 
+        /* ------- QUEST LOG (dedicated floating window, left) ------- */
+        #quest-log {
+            position: absolute;
+            top: 12px; left: 12px; bottom: 110px;   /* stays above the skill bar */
+            width: 330px; max-width: 46%;
+            display: flex; flex-direction: column;
+            background: rgba(10,8,20,0.88);
+            border: 1px solid var(--gold-dark);
+            border-radius: 6px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            overflow: hidden;
+            z-index: 7;
+            image-rendering: pixelated;
+        }
+        #quest-log[hidden] { display: none; }
+        #canvas-wrap.has-party #quest-log { left: 244px; }        /* sit right of the party panel */
+        #canvas-wrap.quest-log-open #hotkey-hints { display: none; }
+        .ql-header {
+            display: flex; align-items: center; gap: 0.5rem;
+            padding: 0.55rem 0.7rem;
+            border-bottom: 1px solid var(--gold-dark);
+            background: linear-gradient(180deg, rgba(201,168,76,0.12), rgba(201,168,76,0.02));
+        }
+        .ql-title {
+            flex: 1;
+            font-size: 0.9rem; color: var(--gold);
+            letter-spacing: 0.2em; text-transform: uppercase;
+        }
+        .ql-key {
+            font-size: 0.66rem; color: var(--text-dim);
+            border: 1px solid var(--panel-border); border-radius: 3px; padding: 0 0.3rem;
+        }
+        #quest-log-close {
+            background: none; border: 1px solid var(--panel-border); border-radius: 3px;
+            color: var(--text-dim); font-size: 0.75rem; line-height: 1;
+            padding: 0.2rem 0.4rem; cursor: pointer;
+        }
+        #quest-log-close:hover { color: var(--gold-light); border-color: var(--gold); }
+        #quest-log-close:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+        .ql-summary {
+            display: flex; gap: 0.8rem; flex-wrap: wrap;
+            padding: 0.35rem 0.7rem;
+            font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;
+            color: var(--text-dim);
+            border-bottom: 1px solid rgba(201,168,76,0.12);
+        }
+        .ql-summary b { color: var(--gold-light); font-weight: 700; }
+        #quest-log-body {
+            flex: 1; overflow-y: auto;
+            padding: 0.7rem;
+            scrollbar-width: thin;
+            scrollbar-color: var(--panel-border) transparent;
+        }
+        #quest-log-body .panel-section-title { margin-top: 0.4rem; }
+        .ql-quest {
+            position: relative;
+            background: rgba(5,3,15,0.6);
+            border: 1px solid var(--panel-border);
+            border-left-width: 3px;
+            border-radius: 4px;
+            padding: 0.5rem 0.6rem;
+            margin-bottom: 0.55rem;
+        }
+        .ql-quest.active    { border-left-color: #ffb040; }
+        .ql-quest.ready     { border-left-color: #60e080; }
+        .ql-quest.available { border-left-color: var(--gold); }
+        .ql-quest.completed { border-left-color: #4a7a50; opacity: 0.8; }
+        .ql-quest.locked    { border-left-color: #3a3450; opacity: 0.6; }
+        .ql-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+        .ql-name { font-size: 0.92rem; color: var(--gold-light); }
+        .ql-quest.locked .ql-name { color: var(--text-dim); }
+        .ql-badge {
+            flex-shrink: 0;
+            font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase;
+            padding: 0.05rem 0.35rem; border-radius: 3px; border: 1px solid currentColor;
+        }
+        .ql-badge.active    { color: #ffb040; }
+        .ql-badge.ready     { color: #60e080; }
+        .ql-badge.available { color: var(--gold); }
+        .ql-badge.completed { color: #70b078; }
+        .ql-badge.locked    { color: #8a84a0; }
+        .ql-desc { font-size: 0.8rem; color: var(--text-light); line-height: 1.45; margin-top: 0.25rem; }
+        .ql-row { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.76rem; margin-top: 0.3rem; }
+        .ql-row .ql-label { color: var(--text-dim); }
+        .ql-row .ql-value { color: var(--gold-light); text-align: right; }
+        .ql-quest .q-bar { margin-top: 0.3rem; }
+        .ql-hint { font-size: 0.72rem; color: #b8b8e8; font-style: italic; margin-top: 0.3rem; }
+
         /* Stats table */
         .stat-table { width: 100%; border-collapse: collapse; }
         .stat-table td { padding: 0.38rem 0.2rem; font-size: 0.86rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
@@ -951,6 +1039,11 @@
             #canvas-wrap.chat-open #chat-messages { overflow-y: auto; }
             #side-panel { right: 84px; bottom: 120px; max-width: calc(100% - 92px); }
             #canvas-wrap.panel-open #chat-box { right: 84px; }
+            #quest-log, #canvas-wrap.has-party #quest-log {
+                top: 8px; left: 8px; right: 84px; bottom: 120px;
+                width: auto; max-width: 420px;
+            }
+            #quest-log-close { min-width: 44px; min-height: 44px; }
             .skill-slot:hover { transform: none; }
         }
 
@@ -1731,6 +1824,19 @@
                         <button id="chat-send">Send</button>
                     </div>
                 </div>
+
+                <!-- QUEST LOG (floating window, left; K or the Quests tab toggles it) -->
+                <section id="quest-log" aria-label="Quest Log" hidden>
+                    <div class="ql-header">
+                        <span class="ql-title">📜 Quest Log</span>
+                        <span class="ql-key">K</span>
+                        <button id="quest-log-close" type="button" aria-label="Close quest log" title="Close (K / Esc)">✕</button>
+                    </div>
+                    <div class="ql-summary" id="quest-log-summary"></div>
+                    <div id="quest-log-body">
+                        <!-- content injected by ui.js -->
+                    </div>
+                </section>
 
                 <!-- SIDE PANEL (floating, right; J=Inventory, K=Quests, L=Stats) -->
                 <div id="side-panel">
