@@ -64,8 +64,16 @@ class UIManager {
         this.elSidePanel  = document.getElementById('side-panel');
         this.elSideBody  = document.getElementById('side-panel-content');
         document.querySelectorAll('.side-tab').forEach(tab => {
-            tab.addEventListener('click', () => this.openPanel(tab.dataset.tab));
+            // The Quests tab opens the dedicated Quest Log window (same as K)
+            if (tab.dataset.tab === 'quests') tab.addEventListener('click', () => this.toggleQuestLog());
+            else tab.addEventListener('click', () => this.openPanel(tab.dataset.tab));
         });
+
+        // Quest Log window (floating, left)
+        this.elQuestLog        = document.getElementById('quest-log');
+        this.elQuestLogBody    = document.getElementById('quest-log-body');
+        this.elQuestLogSummary = document.getElementById('quest-log-summary');
+        document.getElementById('quest-log-close')?.addEventListener('click', () => this.closeQuestLog());
 
         // Overlays
         this.elModal      = document.getElementById('modal');
@@ -266,6 +274,7 @@ class UIManager {
 
     /** Re-render the visible tab from current game state. */
     refreshPanel() {
+        this.refreshQuestLog();
         const state = this._stateGetter();
         if (!state || !this._currentTab || !this.elSidePanel.classList.contains('open')) return;
         const self = state.players[state.selfId];
@@ -359,8 +368,9 @@ class UIManager {
             const row = this._el('div', 'inv-row');
             row.appendChild(this._itemIcon('inv-icon', item));
             const info = this._el('div', 'inv-info');
-            info.appendChild(this._el('div', 'inv-name', item.name));
+            info.appendChild(this._el('div', 'inv-name', item.arenaSupply ? `${item.name} (Arena)` : item.name));
             info.appendChild(this._el('div', 'inv-desc', this.itemStatText(item)));
+            if (item.arenaSupply) row.title = 'Arena supply: unused ones are removed when you leave the arena.';
             row.appendChild(info);
 
             // Use or Equip
@@ -408,6 +418,7 @@ class UIManager {
 
     _renderStats(body, self) {
         const s = self.stats || {};
+        const speed = this._movementSpeedText(self);
         const rows = [
             ['Class',       this._capFirst(self.class)],
             ['Level',       self.level],
@@ -417,6 +428,7 @@ class UIManager {
             ['MAG',         s.mag],
             ['DEF',         s.def],
             ['RES',         s.res],
+            ['Movement Speed', speed],
             ['Attack Type', this._capFirst(self.damageType)],
             ['XP',          `${self.xp}/${self.xpToLevel}`],
             ['Gold',        `${self.gold} G`],
@@ -434,6 +446,172 @@ class UIManager {
         body.appendChild(table);
         body.appendChild(this._el('div', 'panel-empty',
             'Physical damage uses ATK vs DEF. Magic damage uses MAG vs RES.'));
+    }
+
+    /**
+     * "276 px/s (+15% Swift)": the walk speed the game loop actually moves this
+     * player at (GameController.moveSpeed), with its bonus and where it comes from.
+     */
+    _movementSpeedText(self) {
+        const speedOf = this._actions.moveSpeed;
+        if (!speedOf) return '-';
+        const speed = Math.round(speedOf(self));
+        const bonus = this._actions.speedBonus ? this._actions.speedBonus(self) : 0;
+        if (!bonus) return `${speed} px/s`;
+        const pct = Math.round(bonus * 100);
+        const src = self.trait === 'swift' ? ' · Swift' : '';
+        return `${speed} px/s (${pct > 0 ? '+' : ''}${pct}%${src})`;
+    }
+
+    // ─────────────────────────────────────────────
+    //  QUEST LOG WINDOW
+    // ─────────────────────────────────────────────
+    isQuestLogOpen() {
+        return Boolean(this.elQuestLog) && !this.elQuestLog.hidden;
+    }
+
+    toggleQuestLog() {
+        if (this.isQuestLogOpen()) this.closeQuestLog();
+        else this.openQuestLog();
+    }
+
+    openQuestLog() {
+        if (!this.elQuestLog) return;
+        this.elQuestLog.hidden = false;
+        this.elCanvasWrap?.classList.add('quest-log-open');
+        document.querySelectorAll('.side-tab[data-tab="quests"]').forEach(t => t.classList.add('active'));
+        this.refreshQuestLog();
+    }
+
+    closeQuestLog() {
+        if (!this.elQuestLog) return;
+        this.elQuestLog.hidden = true;
+        this.elCanvasWrap?.classList.remove('quest-log-open');
+        document.querySelectorAll('.side-tab[data-tab="quests"]').forEach(t =>
+            t.classList.toggle('active', this._currentTab === 'quests'));
+    }
+
+    /** Re-render the Quest Log from current game state (no-op while closed). */
+    refreshQuestLog() {
+        if (!this.isQuestLogOpen()) return;
+        const state = this._stateGetter();
+        if (!state) return;
+        this._renderQuestLog(this.elQuestLogBody, this.elQuestLogSummary, state);
+    }
+
+    /**
+     * Status of one quest for this player:
+     *   completed  turned in
+     *   ready      active, objective met (turn in to the giver)
+     *   active     active, in progress
+     *   available  can be accepted from the giver now
+     *   locked     needs an earlier quest first
+     */
+    questStatus(id, state) {
+        const def = state.quests[id];
+        if (!def) return 'locked';
+        if (state.completedQuests.includes(id)) return 'completed';
+        if (state.quest?.id === id) return state.quest.progress >= def.objective.count ? 'ready' : 'active';
+        if (def.requires && !state.completedQuests.includes(def.requires)) return 'locked';
+        return 'available';
+    }
+
+    _renderQuestLog(body, summary, state) {
+        body.replaceChildren();
+        summary.replaceChildren();
+
+        // Every known quest, chain order first
+        const ids = [...new Set([...(state.questChain || []), ...Object.keys(state.quests || {})])]
+            .filter(id => state.quests[id]);
+        const byStatus = { active: [], available: [], completed: [], locked: [] };
+        ids.forEach(id => {
+            const status = this.questStatus(id, state);
+            byStatus[status === 'ready' ? 'active' : status].push({ id, status });
+        });
+
+        // Summary strip
+        [['Active', byStatus.active.length], ['Completed', byStatus.completed.length], ['Locked', byStatus.locked.length]]
+            .forEach(([label, n]) => {
+                const span = this._el('span', '', `${label} `);
+                span.appendChild(this._el('b', '', String(n)));
+                summary.appendChild(span);
+            });
+
+        if (!ids.length) {
+            body.appendChild(this._el('div', 'panel-empty', 'No quests are known yet.'));
+            return;
+        }
+
+        const sections = [
+            ['active',    'Active Quest'],
+            ['available', 'Available'],
+            ['completed', 'Completed'],
+            ['locked',    'Locked'],
+        ];
+        sections.forEach(([key, title]) => {
+            const list = byStatus[key];
+            if (key === 'active' && !list.length) {
+                body.appendChild(this._el('div', 'panel-section-title', title));
+                body.appendChild(this._el('div', 'panel-empty', 'No active quest. Talk to Seraphel in Etheryn Town.'));
+                return;
+            }
+            if (!list.length) return;
+            body.appendChild(this._el('div', 'panel-section-title', title));
+            list.forEach(({ id, status }) => body.appendChild(this._questCard(id, status, state)));
+        });
+    }
+
+    /** One quest card: name + status badge, description, objective, progress, reward. */
+    _questCard(id, status, state) {
+        const def   = state.quests[id];
+        const obj   = def.objective;
+        const card  = this._el('div', `ql-quest ${status}`);
+        const badges = { active: 'In Progress', ready: 'Complete!', available: 'Available', completed: 'Completed', locked: 'Locked' };
+
+        const top = this._el('div', 'ql-top');
+        top.appendChild(this._el('span', 'ql-name', `${status === 'locked' ? '🔒 ' : status === 'completed' ? '✔ ' : ''}${def.name}`));
+        top.appendChild(this._el('span', `ql-badge ${status}`, badges[status]));
+        card.appendChild(top);
+        card.appendChild(this._el('div', 'ql-desc', def.description));
+
+        // Objective and progress, e.g. "Goblins defeated  2 / 3"
+        const plural = obj.count > 1 ? 's' : '';
+        const done = status === 'completed' ? obj.count
+            : (status === 'active' || status === 'ready') ? Math.min(state.quest.progress, obj.count) : 0;
+        const objLabel = obj.type === 'kill' ? `${obj.target}${plural} defeated` : obj.target;
+        card.appendChild(this._row('Objective', objLabel));
+        if (status !== 'locked') {
+            card.appendChild(this._row('Progress', `${done} / ${obj.count}`));
+            const bar  = this._el('div', 'q-bar');
+            const fill = this._el('div', 'q-bar-fill');
+            fill.style.width = `${Math.min(100, (done / obj.count) * 100)}%`;
+            if (status === 'ready' || status === 'completed') fill.style.background = '#40a060';
+            bar.appendChild(fill);
+            card.appendChild(bar);
+        }
+
+        // Reward and giver
+        const r = def.reward || {};
+        const itemName = r.item && state.items[r.item] ? ` · ${state.items[r.item].name}` : '';
+        card.appendChild(this._row(status === 'completed' ? 'Earned' : 'Reward', `${r.xp ?? 0} XP · ${r.gold ?? 0} G${itemName}`));
+        if (def.giver) card.appendChild(this._row('Given by', this._capFirst(def.giver)));
+
+        // What to do next
+        const hints = {
+            ready:     `Return to ${this._capFirst(def.giver || 'the quest giver')} to turn it in.`,
+            available: state.quest ? 'Finish your active quest to take this one.' : `Talk to ${this._capFirst(def.giver || 'the quest giver')} to accept.`,
+            locked:    def.requires ? `Requires: ${state.quests[def.requires]?.name || def.requires}` : '',
+        };
+        if (hints[status]) card.appendChild(this._el('div', 'ql-hint', hints[status]));
+        return card;
+    }
+
+    /** Label / value line inside a quest card. */
+    _row(label, value) {
+        const row = this._el('div', 'ql-row');
+        row.appendChild(this._el('span', 'ql-label', label));
+        row.appendChild(this._el('span', 'ql-value', value));
+        return row;
     }
 
     // ─────────────────────────────────────────────
@@ -873,6 +1051,7 @@ class UIManager {
     closeAll() {
         this.hidePlayerMenu();
         this.closeModal();
+        this.closeQuestLog();
     }
 }
 
