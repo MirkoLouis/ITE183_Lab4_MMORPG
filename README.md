@@ -55,9 +55,10 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 
 - Sign in with Google or GitHub, and your hero is waiting for you next time
 - An 8-page pixel-art storybook on the first visit
-- Hero creation with four classes, an origin, a trait, an oath and a pet companion
-- Five rooms, from Etheryn Market to the Goblin King's throne in the Deeper Forest
-- A two-quest chain from Seraphel, plus three shops for weapons, armor and potions
+- Hero creation with four classes (up to level 15), an origin, a trait, an oath and a pet companion
+- A categorized, stackable inventory with an equipment paper doll
+- Eleven rooms, including Gloamroot Thicket (unlocked per hero after defeating the Goblin King and reaching level 5), Thornheart Hollow, a desert region with a Mummy Pharaoh-gated level-10 portal and Scorpion Monarch boss, and The Ashen Arena
+- A three-quest chain from Seraphel, plus three shops for weapons, armor and potions
 - Parties of up to 4 with voice chat between members
 - Arena matches between parties, from 1v1 up to 4v4
 - Right-click to move and attack, and click a target to cast a skill. On a phone, tap instead and hold the on-screen arrows to walk

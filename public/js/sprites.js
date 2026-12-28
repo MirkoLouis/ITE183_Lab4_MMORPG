@@ -124,9 +124,10 @@ class SpriteSheets {
 
     /**
      * One frame of a SHEETS sprite as a canvas at 1x, or null while loading.
-     * `frame` is a frame name or an index (wraps around); `flash` whitens it.
+     * `frame` is a frame name or an index (wraps around); `flash` whitens it;
+     * `tint` blends a color over its opaque pixels.
      */
-    getSprite(key, frame, flash = false) {
+    getSprite(key, frame, flash = false, tint = null) {
         const sheet = SHEETS[key];
         const img = this.extra[key];
         if (!sheet || !img.complete || img.naturalWidth === 0) return null;
@@ -134,13 +135,21 @@ class SpriteSheets {
             ? frame % sheet.frames.length
             : Math.max(0, sheet.frames.indexOf(frame));
 
-        const cacheKey = `sheet|${key}|${index}|${flash}`;
+        const cacheKey = `sheet|${key}|${index}|${flash}|${tint ?? ''}`;
         if (this.cache.has(cacheKey)) return this.cache.get(cacheKey);
         const canvas = document.createElement('canvas');
         canvas.width = sheet.w;
         canvas.height = sheet.h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, index * sheet.w, 0, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
+        if (tint) {
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = tint;
+            ctx.fillRect(0, 0, sheet.w, sheet.h);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+        }
         if (flash) {
             ctx.globalCompositeOperation = 'source-atop';
             ctx.fillStyle = '#fff';

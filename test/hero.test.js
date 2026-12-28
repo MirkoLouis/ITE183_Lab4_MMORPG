@@ -20,7 +20,8 @@ test('validateHero accepts a full set of listed choices', () => {
 test('validateHero names the first bad choice', () => {
     assert.match(validateHero({ ...GOOD, name: 'Al' }).error, /at least 3/);
     assert.match(validateHero({ ...GOOD, class: 'rogue' }).error, /class/);
-    assert.match(validateHero({ ...GOOD, skin: '#123456' }).error, /skin/);
+    assert.match(validateHero({ ...GOOD, skin: 'not-a-color' }).error, /skin/);
+    assert.match(validateHero({ ...GOOD, hair: 'not-a-color' }).error, /hair/);
     assert.match(validateHero({ ...GOOD, origin: 'pirate' }).error, /origin/);
     assert.match(validateHero({ ...GOOD, oath: 9 }).error, /oath/);
     assert.match(validateHero({ ...GOOD, oath: '1' }).error, /oath/);
@@ -28,10 +29,16 @@ test('validateHero names the first bad choice', () => {
     assert.match(validateHero(undefined).error, /name/);
 });
 
+test('validateHero accepts custom skin and hair hex colours', () => {
+    assert.deepEqual(validateHero({ ...GOOD, skin: '#123456', hair: '#abcdef' }), {
+        hero: { ...GOOD, skin: '#123456', hair: '#abcdef' },
+    });
+});
+
 test('originStart gives each origin its gifts', () => {
     const orphan = originStart('orphan', 'brave', CLASSES.warrior);
     assert.equal(orphan.gold, 70);
-    assert.equal(orphan.inventory.filter(i => i.id === 'health_potion').length, 2);
+    assert.equal(orphan.inventory.find(i => i.id === 'health_potion').quantity, 2);
     assert.equal(orphan.head, null);
 
     const knight = originStart('knight', 'wise', CLASSES.mage);

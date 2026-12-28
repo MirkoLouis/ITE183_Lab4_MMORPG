@@ -3,13 +3,14 @@
 const {
     CLASSES, ITEMS, SKIN_TONES, HAIR_COLORS, ORIGINS, TRAITS, OATHS, COMPANIONS,
 } = require('./gameData');
+const { stackInventory } = require('./inventory');
 const { sanitise } = require('./utils');
 
 const COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 /**
- * Check a hero from the creation screen. Every choice must be one of the
- * listed options; the name must be 3–20 characters after sanitising.
+ * Check a hero from the creation screen. Colours must be hex values and all
+ * other choices must be listed options; the name must be 3–20 characters after sanitising.
  * Returns { hero } or { error } with a message the player can act on.
  */
 function validateHero(input = {}) {
@@ -19,8 +20,8 @@ function validateHero(input = {}) {
     const checks = [
         [CLASSES[input.class], 'Pick a class.'],
         [COLOR_RE.test(input.color ?? ''), 'Pick a colour.'],
-        [SKIN_TONES.includes(input.skin), 'Pick a skin tone.'],
-        [HAIR_COLORS.includes(input.hair), 'Pick a hair colour.'],
+        [COLOR_RE.test(input.skin ?? ''), 'Pick a skin tone.'],
+        [COLOR_RE.test(input.hair ?? ''), 'Pick a hair colour.'],
         [ORIGINS[input.origin], 'Pick an origin.'],
         [TRAITS[input.trait], 'Pick a trait.'],
         [Number.isInteger(input.oath) && OATHS[input.oath], 'Pick an oath.'],
@@ -47,7 +48,7 @@ function originStart(originId, traitId, classData) {
     return {
         gold:     40 + (origin.gold ?? 0),
         maxMp:    classData.maxMp + (trait.maxMp ?? 0),
-        inventory,
+        inventory: stackInventory(inventory),
         head:     origin.headItem ? { ...ITEMS[origin.headItem] } : null,
     };
 }

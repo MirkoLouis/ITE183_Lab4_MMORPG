@@ -19,6 +19,9 @@ const { Server } = require('socket.io');
 const { loadConfig, modeFromArgs, DATA_ROOT } = require('./config');
 const { createAccountStore, migrateLegacyStore } = require('./accounts');
 const { createAuthRouter, sessionFromRequest } = require('./auth');
+const { createWorldProgressStore, portalAccessError, portalIsUnlocked, portalLevelError } = require('./worldProgress');
+const { addInventoryItem, stackInventory, takeInventoryItem } = require('./inventory');
+const { hasDefeatedBoss, normalizePersonalBossDefeats, recordBossDefeat } = require('./playerProgress');
 
 const {
     ITEMS, MAX_LEVEL, CLASSES, SKILLS, QUESTS, QUEST_CHAIN, ROOMS,
@@ -57,6 +60,7 @@ if (legacy === 'conflict') console.warn('[DATA] data/accounts.json and data/prod
 
 // Dev and prod players never share a file
 const accounts = createAccountStore(path.join(config.dataDir, 'accounts.json'));
+const worldProgress = createWorldProgressStore(path.join(config.dataDir, 'world-progress.json'));
 
 // ─── App & HTTP Server ─────────────────────────────────────────────────────────
 
@@ -204,7 +208,7 @@ function createMonster(tmpl, roomId, id, x, extra = {}) {
         dirty:          false,    // position/facing changed since last sync
         skillReadyAt:   {},       // boss skill → ts when usable again
         windup:         null,     // pending Crushing Blow { until, targetId }
-        damagers:       new Set(),// names of players who hit a boss this life
+        damagers:       new Map(),// player id → player object for each boss participant
         summoned:       false,    // true for Call the Horde adds (never respawn)
         ...extra,
     };
@@ -236,10 +240,10 @@ let summonSeq = 0;
 /** Strip server-only fields from a monster before sending it. */
 function publicMonster(m) {
     return {
-        id: m.id, name: m.name, sprite: m.sprite,
+        id: m.id, name: m.name, sprite: m.sprite, tint: m.tint ?? null,
         hp: m.hp, maxHp: m.maxHp, x: m.x, y: m.y, room: m.room,
         width: m.width, height: m.height,
-        def: m.def, res: m.res, isDead: m.isDead,
+        def: m.def, res: m.res, isDead: m.isDead, boss: Boolean(m.boss),
         facing: m.facing, aggro: Boolean(m.aggroTarget),
     };
 }
@@ -284,13 +288,19 @@ function starterEquipment(cls) {
 /** The part of a player that is kept on the account between visits. */
 function heroSnapshot(player) {
     const { name, class: cls, color, skin, hair, origin, trait, oath, companion,
-        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests } = player;
+        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests, personalBossDefeats } = player;
     return { name, class: cls, color, skin, hair, origin, trait, oath, companion,
-        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests };
+        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests,
+        personalBossDefeats: personalBossDefeats ?? [] };
 }
 
 function restoreHero(player, hero) {
-    Object.assign(player, heroSnapshot({ ...player, ...hero }));
+    const savedHero = { ...player, ...hero };
+    Object.assign(player, heroSnapshot(savedHero));
+    player.inventory = stackInventory(player.inventory);
+    player.personalBossDefeats = normalizePersonalBossDefeats(
+        player.personalBossDefeats, savedHero.defeatedBosses, player.completedQuests,
+    );
     player.xpToLevel = xpToNextLevel(player.level);
     player.hp = player.maxHp;
     player.mp = player.maxMp;
@@ -382,7 +392,7 @@ function buildGameState(socketId) {
         self:       selfPlayer(player),
         players:    roomPlayers,
         monsters:   roomMonsterList,
-        room:       roomDef(roomId),
+        room:       roomForClient(roomId, player),
         roomNames:  Object.fromEntries(Object.values(ROOMS).map(r => [r.id, r.name])),
         items:      ITEMS,
         quests:     QUESTS,
@@ -528,6 +538,15 @@ function roomDef(roomId) {
     return undefined;
 }
 
+function roomForClient(roomId, player) {
+    const room = roomDef(roomId);
+    if (!room) return null;
+    const portals = (room.portals ?? [])
+        .filter(portal => portal.showWhenLocked || portalIsUnlocked(portal, player, worldProgress))
+        .map(({ unlockKey, requiresBossDefeated, showWhenLocked, ...portal }) => portal);
+    return { ...room, portals };
+}
+
 function matchOf(player) {
     return player?.matchId ? matches.get(player.matchId) ?? null : null;
 }
@@ -571,7 +590,7 @@ function settleChallenge(match, type, why) {
  * Ready a player for an arena match (server-side, during the countdown):
  *   - every skill (Q W E R) and the basic attack are off cooldown
  *   - exactly ARENA_SUPPLIES potions are added to the bag, tagged as arena supplies
- * Leftover supplies from an earlier match are cleared first so they never stack.
+ * Leftover supplies from an earlier match are cleared before fresh stacks are added.
  */
 function prepareForArena(player) {
     player.skillCooldowns = {};
@@ -579,7 +598,7 @@ function prepareForArena(player) {
 
     player.inventory = withoutArenaSupplies(player.inventory);
     for (const [itemId, count] of Object.entries(ARENA_SUPPLIES)) {
-        for (let i = 0; i < count; i++) player.inventory.push({ ...ITEMS[itemId], arenaSupply: true });
+        addInventoryItem(player.inventory, { ...ITEMS[itemId], arenaSupply: true }, count);
     }
 }
 
@@ -685,7 +704,7 @@ function hitMonster(attacker, monster, result) {
 
     // Being hit aggroes the monster onto the attacker (latest attacker wins)
     setAggro(monster, attacker);
-    if (monster.boss) monster.damagers.add(attacker.name);
+    if (monster.boss) monster.damagers.set(attacker.id, attacker);
 
     // Everyone in the room sees the hit
     io.to(monster.room).emit('combat:damage', {
@@ -740,19 +759,57 @@ function hitMonster(attacker, monster, result) {
         monster.ignoreUntil  = {};
         monster.skillReadyAt = {};
         monster.windup       = null;
-        monster.damagers     = new Set();
+        monster.damagers     = new Map();
         clearAggro(monster);
         io.to(monster.room).emit('monster:respawned', publicMonster(monster));
-        if (monster.boss) systemChat(`⚠ The ${monster.name} has returned to his throne!`);
+        if (monster.boss) {
+            const lair = monster.name === 'Goblin King' ? 'his throne' : 'its lair';
+            systemChat(`⚠ The ${monster.name} has returned to ${lair}!`);
+        }
         console.log(`[RESPAWN] ${monster.name} (${monster.id})`);
     }, monster.respawnTime);
 }
 
+function sendPersonalPortalUnlock(roomId, portalId, bossName) {
+    const room = ROOMS[roomId];
+    const portal = room?.portals.find(entry => entry.id === portalId);
+    if (!portal) throw new Error(`Missing portal ${portalId} in room ${roomId}.`);
+    const { unlockKey, requiresBossDefeated, showWhenLocked, ...visiblePortal } = portal;
+    players.forEach(player => {
+        if (player.room !== roomId || !hasDefeatedBoss(player, bossName)) return;
+        socketOf(player.id)?.emit('portal:unlocked', { roomId, portal: visiblePortal });
+    });
+}
+
 /** Announce a boss kill to every player and clear its summons. */
 function bossDefeated(boss) {
-    const killers = [...boss.damagers];
+    const participants = [...boss.damagers.values()];
+    const killers = participants.map(player => player.name);
     io.emit('boss:defeated', { name: boss.name, killers });
     systemChat(`☠ The ${boss.name} has fallen! Slain by ${killers.join(', ') || 'unknown heroes'}.`);
+
+    participants.forEach(player => {
+        if (!recordBossDefeat(player, boss.name)) return;
+        saveHero(player);
+        if (boss.name === 'Goblin King') {
+            const message = 'Desert area unlocked! A portal to Saffron Dunes is now open in Etheryn Town.';
+            socketOf(player.id)?.emit('chat:system', {
+                message,
+            });
+            socketOf(player.id)?.emit('area:unlocked', { area: 'desert', message });
+        }
+    });
+
+    if (boss.name === 'Goblin King') {
+        const newlyUnlocked = worldProgress.unlock('goblin-king-defeated');
+        sendPersonalPortalUnlock(boss.room, 'portal-gloamroot', boss.name);
+        if (newlyUnlocked) {
+            systemChat(`🌑 A portal to Gloamroot Thicket has opened. Defeat the Goblin King yourself and reach level 5 to enter.`);
+        }
+    }
+    if (boss.name === 'Mummy Pharaoh') {
+        sendPersonalPortalUnlock(boss.room, 'portal-scarred-sands', boss.name);
+    }
 
     // Remove any Call the Horde goblins still alive
     const roomMonsters = monsters.get(boss.room);
@@ -1060,9 +1117,8 @@ function bossHit(monster, player, range, mult = 1) {
 }
 
 /**
- * Try one boss skill this tick (priority: Call the Horde → Ground Slam →
- * Crushing Blow → Spear Toss). Returns true if the boss is busy (cast or
- * winding up), so the basic attack is skipped.
+ * Try one configured boss skill this tick. Returns true if the boss is busy
+ * (casting or winding up), so the basic attack is skipped.
  */
 function bossAct(monster, roomPlayers, now) {
     const sk     = monster.skills;
@@ -1087,7 +1143,7 @@ function bossAct(monster, roomPlayers, now) {
     if (!target || !isActive(target) || target.room !== monster.room) return false;
 
     // ── Call the Horde: below the HP threshold, whenever ready ──
-    if (ready('horde') && monster.hp <= monster.maxHp * sk.horde.hpThreshold) {
+    if (sk.horde && ready('horde') && monster.hp <= monster.maxHp * sk.horde.hpThreshold) {
         use('horde');
         const tmpl   = MONSTER_TEMPLATES[sk.horde.summon];
         const points = (SUMMON_POINTS[monster.room] ?? []).slice(0, sk.horde.count);
@@ -1106,8 +1162,10 @@ function bossAct(monster, roomPlayers, now) {
     }
 
     // ── Ground Slam: damage + stun everyone close ──
-    const close = roomPlayers.filter(p => isActive(p) && xDistance(monster, p) <= sk.slam.radius);
-    if (ready('slam') && close.length) {
+    const close = sk.slam
+        ? roomPlayers.filter(p => isActive(p) && xDistance(monster, p) <= sk.slam.radius)
+        : [];
+    if (sk.slam && ready('slam') && close.length) {
         use('slam');
         emitMonsterSkill(monster, 'slam', { radius: sk.slam.radius, stun: sk.slam.stun });
         close.forEach(p => {
@@ -1119,7 +1177,7 @@ function bossAct(monster, roomPlayers, now) {
     }
 
     // ── Crushing Blow: telegraphed heavy hit on the target ──
-    if (ready('crush') && xDistance(monster, target) <= monster.attackRange) {
+    if (sk.crush && ready('crush') && xDistance(monster, target) <= monster.attackRange) {
         use('crush');
         monster.windup = { until: now + sk.crush.windup, targetId: target.id };
         emitMonsterSkill(monster, 'crush_windup', { targetId: target.id, delay: sk.crush.windup });
@@ -1127,7 +1185,7 @@ function bossAct(monster, roomPlayers, now) {
     }
 
     // ── Spear Toss: farthest player out of melee reach ──
-    if (ready('spear')) {
+    if (sk.spear && ready('spear')) {
         let far = null, farD = monster.attackRange;
         roomPlayers.forEach(p => {
             const d = xDistance(monster, p);
@@ -1318,6 +1376,7 @@ io.on('connection', (socket) => {
             skillCooldowns:  {},
             quest:           null,
             completedQuests: [],
+            personalBossDefeats: [],
             matchId:         null,
         };
 
@@ -1417,8 +1476,19 @@ io.on('connection', (socket) => {
         }
 
         // Portals: must be standing next to one that leads there
-        const portal = current.portals.find(p => p.to === room);
+        const portal = current.portals.find(p =>
+            p.to === room && (portalIsUnlocked(p, player, worldProgress) || p.showWhenLocked));
         if (portal && xDistance(player, portal) <= PORTAL_RANGE) {
+            const accessError = portalAccessError(portal, player, worldProgress);
+            if (accessError) {
+                socket.emit('error:room', { message: accessError });
+                return;
+            }
+            const levelError = portalLevelError(portal, player.level);
+            if (levelError) {
+                socket.emit('error:room', { message: levelError });
+                return;
+            }
             // Arrive beside the return portal if the target room has one
             const back    = target.portals.find(p => p.to === current.id);
             const arriveX = back
@@ -1708,7 +1778,7 @@ io.on('connection', (socket) => {
         player.quest = null;
         player.completedQuests.push(questId);
         const item = questDef.reward.item ? ITEMS[questDef.reward.item] : null;
-        if (item) player.inventory.push({ ...item });
+        if (item) addInventoryItem(player.inventory, item);
 
         socket.emit('quest:completed', {
             questId,
@@ -1745,7 +1815,7 @@ io.on('connection', (socket) => {
             player.equipment[slot] = { ...item };
             broadcastEquipment(player);
         } else {
-            player.inventory.push({ ...item });
+            addInventoryItem(player.inventory, item);
         }
 
         socket.emit('shop:bought', {
@@ -1764,11 +1834,14 @@ io.on('connection', (socket) => {
         if (!isActive(player)) return;
         if (isStunned(player)) { socket.emit('error:inventory', { message: 'You are stunned!' }); return; }
         // Arena-match supplies are used before the player's own potions
-        let idx = player.inventory.findIndex(i => i.id === itemId && i.arenaSupply);
-        if (idx === -1) idx = player.inventory.findIndex(i => i.id === itemId);
-        if (idx === -1) { socket.emit('error:inventory', { message: 'Item not in inventory.' }); return; }
-        const item = player.inventory[idx];
-        if (item.type !== 'consumable') return;
+        const stack = player.inventory.find(i => i.id === itemId && i.arenaSupply)
+            ?? player.inventory.find(i => i.id === itemId);
+        if (!stack) { socket.emit('error:inventory', { message: 'Item not in inventory.' }); return; }
+        if (stack.type !== 'consumable') {
+            socket.emit('error:inventory', { message: 'That item cannot be used.' });
+            return;
+        }
+        const item = takeInventoryItem(player.inventory, itemId, candidate => candidate === stack);
 
         // Health potion (visible heal)
         if (item.healAmount) healPlayer(player, item.healAmount, socket.id);
@@ -1779,7 +1852,6 @@ io.on('connection', (socket) => {
             socket.emit('player:mpRegen', { mp: player.mp, maxMp: player.maxMp });
         }
 
-        player.inventory.splice(idx, 1);
         emitInventory(socket, player);
     });
 
@@ -1787,18 +1859,17 @@ io.on('connection', (socket) => {
     socket.on('inventory:equip', ({ itemId } = {}) => {
         const player = players.get(socket.id);
         if (!player) return;
-        const idx  = player.inventory.findIndex(i => i.id === itemId);
-        const item = player.inventory[idx];
-        if (!item || !EQUIP_SLOTS.includes(item.type)) {
+        const stack = player.inventory.find(i => i.id === itemId);
+        if (!stack || !EQUIP_SLOTS.includes(stack.type)) {
             socket.emit('error:inventory', { message: 'You cannot equip that.' }); return;
         }
 
         // Swap with whatever is in that slot
-        const slot     = item.type;
+        const slot     = stack.type;
+        const item     = takeInventoryItem(player.inventory, itemId, candidate => candidate === stack);
         const previous = player.equipment[slot];
         player.equipment[slot] = item;
-        player.inventory.splice(idx, 1);
-        if (previous) player.inventory.push(previous);
+        if (previous) addInventoryItem(player.inventory, previous);
 
         emitInventory(socket, player);
         broadcastEquipment(player);

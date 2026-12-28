@@ -21,7 +21,7 @@ class GameController {
             questChain:      [],
             skills:          [],
             skillCooldowns:  {},        // skillId → expiry timestamp
-            maxLevel:        5,
+            maxLevel:        15,
             autoBattle:      true,      // fight back + auto skill rotation
             quest:           null,      // { id, progress }
             completedQuests: [],
@@ -131,7 +131,10 @@ class GameController {
         window.addEventListener('keydown', e => {
             // Enter focuses chat (sending is handled on the input itself)
             if (e.key === 'Enter' && !this._isTyping()) {
+                if (UI.isInventoryOpen()) return;
+                if (document.activeElement?.matches('button, a, [role="button"], [role="tab"]')) return;
                 e.preventDefault();
+                UI.showChatTab('chat');
                 chatInput.focus();
                 return;
             }
@@ -139,6 +142,11 @@ class GameController {
             // Escape: leave chat, or close menus and cancel the current action
             if (e.key === 'Escape') {
                 if (this._isTyping()) { document.activeElement.blur(); return; }
+                if (UI.isInventoryOpen()) {
+                    UI.closeInventory();
+                    this.state.action = null;
+                    return;
+                }
                 if (this.state.aim.status === AimStatus.AIMING) { this._setAim({ type: 'cancel' }); return; }
                 UI.closeAll();
                 this.state.action = null;
@@ -147,8 +155,13 @@ class GameController {
 
             if (this._isTyping() || e.ctrlKey || e.metaKey) return;
 
-            // Movement keys are tracked as held
             const key = e.key.toLowerCase();
+            if (UI.isInventoryOpen()) {
+                if (key === '`') { UI.closeInventory(); e.preventDefault(); }
+                return;
+            }
+
+            // Movement keys are tracked as held
             if (['arrowleft', 'arrowright', 'a', 'd'].includes(key)) {
                 this._keys.add(key);
                 e.preventDefault();
@@ -283,7 +296,10 @@ class GameController {
             const open = !wrap.classList.contains('chat-open');
             if (open) { UI.closePanel(); UI.closeQuestLog(); }
             setChat(open);
-            if (open) document.getElementById('chat-input').focus();
+            if (open) {
+                UI.showChatTab('chat');
+                document.getElementById('chat-input').focus();
+            }
         });
     }
 
@@ -987,7 +1003,7 @@ class GameController {
             S.quests          = data.quests || {};
             S.questChain      = data.questChain || [];
             S.skills          = data.skills || [];
-            S.maxLevel        = data.maxLevel || 5;
+            S.maxLevel        = data.maxLevel || 15;
             S.quest           = data.self.quest;
             S.completedQuests = data.self.completedQuests || [];
             S.inventory       = data.self.inventory || [];
@@ -1224,7 +1240,13 @@ class GameController {
                     break;
                 case 'slam':
                     Renderer.addShockwave(boss.x, d.radius);
-                    Renderer.addDamageNumber(boss.x, boss.y - 175, 'GROUND SLAM!', 'physical', true);
+                    Renderer.addDamageNumber(
+                        boss.x, boss.y - 175,
+                        boss.name === 'Thornheart Ancient' ? 'ROOTQUAKE!'
+                            : boss.name === 'Mummy Pharaoh' ? 'DUSTQUAKE!'
+                                : boss.name === 'Scorpion Monarch' ? 'DUNEQUAKE!' : 'GROUND SLAM!',
+                        'physical', true,
+                    );
                     break;
                 case 'crush_windup':
                     Renderer.addWindup(boss.id, d.delay);
@@ -1253,6 +1275,11 @@ class GameController {
             UI.announceBoss(name, killers);
             Audio.playLevelUp();
         });
+        Network.on('portal:unlocked', ({ roomId, portal }) => {
+            if (S.room?.id !== roomId || S.room.portals.some(p => p.id === portal.id)) return;
+            S.room.portals.push(portal);
+        });
+        Network.on('area:unlocked', ({ message }) => UI.showToast(`🏜️ ${message}`, 'success', 6500));
         Network.on('chat:system', ({ message }) => UI.addChatMessage(null, '', message, true));
 
         // Chasing / returning monsters
