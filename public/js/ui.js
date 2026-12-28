@@ -18,6 +18,8 @@ class UIManager {
         this._stateGetter  = () => null;
         this._actions      = {};
         this._shopContext  = null;
+        this._inventoryCategory = 'all';
+        this._inventoryOpener = null;
     }
 
     /**
@@ -44,7 +46,12 @@ class UIManager {
         this.elConn       = document.getElementById('conn-status');
 
         // Chat
-        this.elChat = document.getElementById('chat-messages');
+        this.elChatBox  = document.getElementById('chat-box');
+        this.elChat     = document.getElementById('chat-messages');
+        this.elChatLogs = document.getElementById('chat-logs');
+        document.getElementById('chat-tab-chat').addEventListener('click', () => this.showChatTab('chat'));
+        document.getElementById('chat-tab-logs').addEventListener('click', () => this.showChatTab('logs'));
+        this.showChatTab('chat');
 
         // Skill slots (Q W E R) and potion slots (F G)
         this.skillSlots = ['q', 'w', 'e', 'r'].map(k => ({
@@ -63,6 +70,14 @@ class UIManager {
         this.elCanvasWrap = document.getElementById('canvas-wrap');
         this.elSidePanel  = document.getElementById('side-panel');
         this.elSideBody  = document.getElementById('side-panel-content');
+        this.elInventoryModal = document.getElementById('inventory-modal');
+        this.elInventoryContent = document.getElementById('inventory-content');
+        this.elInventorySummary = document.getElementById('inventory-summary');
+        this.elInventoryClose = document.getElementById('inventory-close');
+        this.elInventoryClose.addEventListener('click', () => this.closeInventory());
+        this.elInventoryModal.addEventListener('click', e => {
+            if (e.target === this.elInventoryModal) this.closeInventory();
+        });
         document.querySelectorAll('.side-tab').forEach(tab => {
             // The Quests tab opens the dedicated Quest Log window (same as K)
             if (tab.dataset.tab === 'quests') tab.addEventListener('click', () => this.toggleQuestLog());
@@ -151,7 +166,8 @@ class UIManager {
         this.elGold.textContent   = `🪙 ${player.gold} Gold`;
 
         // Potion counts on the F / G slots
-        const count = id => (inventory || []).filter(i => i.id === id).length;
+        const count = id => (inventory || []).reduce((total, item) =>
+            total + (item.id === id ? item.quantity ?? 1 : 0), 0);
         this.elPotionHp.textContent = `×${count('health_potion')}`;
         this.elPotionMp.textContent = `×${count('mana_potion')}`;
     }
@@ -224,8 +240,20 @@ class UIManager {
     // ─────────────────────────────────────────────
     //  CHAT
     // ─────────────────────────────────────────────
+    showChatTab(tab) {
+        const logsActive = tab === 'logs';
+        this.elChatBox.classList.toggle('logs-active', logsActive);
+        this.elChat.hidden = logsActive;
+        this.elChatLogs.hidden = !logsActive;
+        document.getElementById('chat-tab-chat').setAttribute('aria-selected', String(!logsActive));
+        document.getElementById('chat-tab-logs').setAttribute('aria-selected', String(logsActive));
+        if (!logsActive) this.elChat.scrollTop = this.elChat.scrollHeight;
+        else this.elChatLogs.scrollTop = this.elChatLogs.scrollHeight;
+    }
+
     addChatMessage(senderId, senderName, message, isSystem = false) {
-        if (!this.elChat) return;
+        const target = isSystem ? this.elChatLogs : this.elChat;
+        if (!target) return;
         const line = this._el('div', 'chat-line');
 
         // System line or "Name: message"
@@ -241,16 +269,20 @@ class UIManager {
         }
 
         // Keep the log at most 100 lines
-        this.elChat.appendChild(line);
-        while (this.elChat.children.length > 100) this.elChat.removeChild(this.elChat.firstChild);
-        this.elChat.scrollTop = this.elChat.scrollHeight;
+        target.appendChild(line);
+        while (target.children.length > 100) target.removeChild(target.firstChild);
+        target.scrollTop = target.scrollHeight;
     }
 
     // ─────────────────────────────────────────────
-    //  SIDE PANEL (Inventory / Quests / Stats)
+    //  SIDE PANEL AND INVENTORY MODAL
     // ─────────────────────────────────────────────
     /** Toggle a tab: same tab closes the panel, other tab switches. */
     togglePanel(tab) {
+        if (tab === 'inventory') {
+            this.toggleInventory();
+            return;
+        }
         if (this.elSidePanel.classList.contains('open') && this._currentTab === tab) {
             this.closePanel();
         } else {
@@ -259,6 +291,11 @@ class UIManager {
     }
 
     openPanel(tab) {
+        if (tab === 'inventory') {
+            this.openInventory();
+            return;
+        }
+        this.closeInventory();
         this._currentTab = tab;
         this.elSidePanel.classList.add('open');
         this.elCanvasWrap.classList.add('panel-open');     // chat slides left of the panel
@@ -272,9 +309,44 @@ class UIManager {
         this.elCanvasWrap.classList.remove('panel-open');
     }
 
+    isInventoryOpen() {
+        return Boolean(this.elInventoryModal) && !this.elInventoryModal.hidden;
+    }
+
+    toggleInventory() {
+        if (this.isInventoryOpen()) this.closeInventory();
+        else this.openInventory();
+    }
+
+    openInventory() {
+        if (this.isInventoryOpen()) {
+            this.refreshInventory();
+            return;
+        }
+        this._inventoryOpener = document.activeElement;
+        this.closePanel();
+        this.closeQuestLog();
+        this.closeModal();
+        this.hidePlayerMenu();
+        this.elInventoryModal.hidden = false;
+        this.elInventoryModal.setAttribute('aria-hidden', 'false');
+        this.refreshInventory();
+        this.elInventoryClose.focus();
+    }
+
+    closeInventory() {
+        if (!this.isInventoryOpen()) return;
+        this.elInventoryModal.hidden = true;
+        this.elInventoryModal.setAttribute('aria-hidden', 'true');
+        const opener = this._inventoryOpener;
+        this._inventoryOpener = null;
+        if (opener?.isConnected) opener.focus();
+    }
+
     /** Re-render the visible tab from current game state. */
     refreshPanel() {
         this.refreshQuestLog();
+        this.refreshInventory();
         const state = this._stateGetter();
         if (!state || !this._currentTab || !this.elSidePanel.classList.contains('open')) return;
         const self = state.players[state.selfId];
@@ -282,9 +354,17 @@ class UIManager {
         body.replaceChildren();
         if (!self) return;
 
-        if (this._currentTab === 'inventory') this._renderInventory(body, self, state);
         if (this._currentTab === 'quests')    this._renderQuests(body, state);
         if (this._currentTab === 'stats')     this._renderStats(body, self);
+    }
+
+    refreshInventory() {
+        if (!this.isInventoryOpen()) return;
+        const state = this._stateGetter();
+        const self = state?.players[state.selfId];
+        if (!state || !self) return;
+        this.elInventoryContent.replaceChildren();
+        this._renderInventory(this.elInventoryContent, self, state);
     }
 
     /** One-line stat summary for an item, e.g. "+5 ATK +2 DEF". */
@@ -308,8 +388,15 @@ class UIManager {
     }
 
     _renderInventory(body, self, state) {
+        const inventory = state.inventory || [];
+        const totalItems = inventory.reduce((total, item) => total + (item.quantity ?? 1), 0);
+        this.elInventorySummary.textContent = `${inventory.length} stacks · ${totalItems} items`;
+
+        const layout = this._el('div', 'inventory-layout');
+        const equipmentPane = this._el('section', 'inventory-equipped');
+        equipmentPane.appendChild(this._el('div', 'panel-section-title', 'Equipped'));
+
         // ── Paper doll: character in the middle, a slot box per body part ──
-        body.appendChild(this._el('div', 'panel-section-title', 'Equipped'));
         const doll = this._el('div', 'paper-doll');
 
         // Character portrait
@@ -356,31 +443,66 @@ class UIManager {
             if (item) box.title = item.description || item.name;
             doll.appendChild(box);
         });
-        body.appendChild(doll);
+        equipmentPane.appendChild(doll);
+        layout.appendChild(equipmentPane);
 
-        // Bag contents
-        body.appendChild(this._el('div', 'panel-section-title', `Bag (${state.inventory.length})`));
-        if (state.inventory.length === 0) {
-            body.appendChild(this._el('div', 'panel-empty', 'Empty. Visit the Market west of town!'));
-            return;
-        }
-        state.inventory.forEach(item => {
-            const row = this._el('div', 'inv-row');
-            row.appendChild(this._itemIcon('inv-icon', item));
-            const info = this._el('div', 'inv-info');
-            info.appendChild(this._el('div', 'inv-name', item.arenaSupply ? `${item.name} (Arena)` : item.name));
-            info.appendChild(this._el('div', 'inv-desc', this.itemStatText(item)));
-            if (item.arenaSupply) row.title = 'Arena supply: unused ones are removed when you leave the arena.';
-            row.appendChild(info);
-
-            // Use or Equip
-            if (item.type === 'consumable') {
-                row.appendChild(this._btn('Use', () => this._actions.useItem(item.id), 'btn-small'));
-            } else {
-                row.appendChild(this._btn('Equip', () => this._actions.equipItem(item.id), 'btn-small btn-gold'));
-            }
-            body.appendChild(row);
+        const bagPane = this._el('section', 'inventory-bag');
+        const categories = [
+            ['all', 'All'],
+            ['weapon', 'Weapons'],
+            ['armor', 'Armor'],
+            ['head', 'Headgear'],
+            ['consumable', 'Consumables'],
+        ];
+        const categoryButtons = this._el('div', 'inventory-categories');
+        categoryButtons.setAttribute('role', 'group');
+        categoryButtons.setAttribute('aria-label', 'Inventory categories');
+        categories.forEach(([category, label]) => {
+            const categoryItems = category === 'all'
+                ? inventory
+                : inventory.filter(item => item.type === category);
+            const count = categoryItems.reduce((total, item) => total + (item.quantity ?? 1), 0);
+            const button = this._btn(`${label} · ${count}`, () => {
+                this._inventoryCategory = category;
+                this.refreshInventory();
+                this.elInventoryContent.querySelector('[aria-pressed="true"]')?.focus();
+            }, 'inventory-category');
+            button.setAttribute('aria-pressed', String(this._inventoryCategory === category));
+            categoryButtons.appendChild(button);
         });
+        bagPane.appendChild(categoryButtons);
+
+        const selectedItems = this._inventoryCategory === 'all'
+            ? inventory
+            : inventory.filter(item => item.type === this._inventoryCategory);
+        const grid = this._el('div', 'inventory-grid');
+        if (selectedItems.length === 0) {
+            grid.appendChild(this._el('div', 'panel-empty inventory-empty',
+                inventory.length ? 'No items in this category.' : 'Your bag is empty. Visit the Market west of town!'));
+        } else {
+            selectedItems.forEach(item => {
+                const card = this._el('article', 'inventory-card');
+                if (item.arenaSupply) card.title = 'Arena supply: unused ones are removed when you leave the arena.';
+                else if (item.description) card.title = item.description;
+
+                card.appendChild(this._itemIcon('inventory-item-icon', item));
+                const quantity = item.quantity ?? 1;
+                if (quantity > 1) card.appendChild(this._el('span', 'inventory-stack-count', `×${quantity}`));
+                card.appendChild(this._el('div', 'inventory-item-name',
+                    item.arenaSupply ? `${item.name} (Arena)` : item.name));
+                card.appendChild(this._el('div', 'inventory-item-stats',
+                    this.itemStatText(item) || item.description || ''));
+
+                const action = item.type === 'consumable'
+                    ? this._btn('Use', () => this._actions.useItem(item.id), 'btn-small')
+                    : this._btn('Equip', () => this._actions.equipItem(item.id), 'btn-small btn-gold');
+                card.appendChild(action);
+                grid.appendChild(card);
+            });
+        }
+        bagPane.appendChild(grid);
+        layout.appendChild(bagPane);
+        body.appendChild(layout);
     }
 
     _renderQuests(body, state) {
@@ -477,6 +599,8 @@ class UIManager {
 
     openQuestLog() {
         if (!this.elQuestLog) return;
+        this.closeInventory();
+        this.closePanel();
         this.elQuestLog.hidden = false;
         this.elCanvasWrap?.classList.add('quest-log-open');
         document.querySelectorAll('.side-tab[data-tab="quests"]').forEach(t => t.classList.add('active'));
@@ -622,6 +746,7 @@ class UIManager {
     }
 
     _openModal(builder) {
+        this.closeInventory();
         this.hidePlayerMenu();
         this.elModalBox.replaceChildren();
         builder(this.elModalBox);
@@ -1050,6 +1175,7 @@ class UIManager {
     /** Escape key: close whatever is open. */
     closeAll() {
         this.hidePlayerMenu();
+        this.closeInventory();
         this.closeModal();
         this.closeQuestLog();
     }

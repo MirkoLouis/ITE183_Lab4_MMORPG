@@ -93,7 +93,7 @@ ITE183_Lab4_MMORPG/
         ├── npcs/              Seraphel, Brom, Hilda, Pip (18x28, two idle frames)
         ├── projectiles/       fireball, holy-bolt, arcane-bolt (9x9), spear (24x5)
         ├── items/             one 16x16 icon per item id
-        ├── world/             skies, parallax layers, ground tiles and props per room theme
+        ├── world/             skies, parallax layers, ground tiles and props per room theme; dead-tree-deep is reused for treants
         ├── <class>.toml       spritegen spec (the source to edit)
         └── <class>-sheet.png  rendered sheet the game loads
 ```

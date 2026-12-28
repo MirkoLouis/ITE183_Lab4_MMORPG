@@ -8,10 +8,11 @@ First-time players read an 8-page storybook before hero creation: the Celestial 
 The page text lives in `public/js/story.js`. Each page has a 64x40 pixel illustration in `public/sprites/story/` (a spritegen `.toml` and its `.png`), shown at full width with `image-rendering: pixelated`. Arrow keys turn pages, and focus moves to the page title so screen readers read the new page.
 
 ## Hero creation
-New heroes are made in three steps, with a live 3x preview that shows the class sprite, colours and companion.
+New heroes are made in four steps, with a live 3x preview that shows the class sprite, colours and companion.
 
-1. **Look:** name (3 to 18 characters), class, colour, skin tone (4) and hair colour (6).
-2. **Origin and trait:**
+1. **Look:** name (3 to 18 characters), and sliders for hero colour, skin tone and hair colour.
+2. **Class:** choose a warrior, mage, paladin or healer.
+3. **Origin and trait:**
 
 | Origin | Perk |
 |---|---|
@@ -27,12 +28,12 @@ New heroes are made in three steps, with a live 3x preview that shows the class 
 | Swift | +15% walk speed |
 | Wise | +20 max MP |
 
-3. **Oath and companion:** one of four oath lines (shown when someone inspects you), and a fox, owl or wisp that follows the hero. Companions are cosmetic.
+4. **Oath and companion:** one of four oath lines (shown when someone inspects you), and a fox, owl or wisp that follows the hero. Companions are cosmetic.
 
 The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`, `TRAITS`, `OATHS`, `COMPANIONS`) and reach the page through `GET /api/hero-options`. `player:join` checks every choice again in `validateHero` (`server/hero.js`) and answers `error:join` with the reason if one is wrong. Lasting perks are applied by `heroPerks` in `server/utils.js`.
 
 ## Classes, world and quests
-**Classes** (max level 5). Each class has 4 skills on Q / W / E / R:
+**Classes** (max level 15). Each class has 4 skills on Q / W / E / R:
 
 | Class | Role | Skills |
 |---|---|---|
@@ -49,13 +50,26 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 | Etheryn Town | yes | Seraphel (quest giver), portal to Doomwood Forest |
 | Doomwood Forest | no | Goblins |
 | Deeper Forest | no | Goblins and the Goblin King boss |
+| Gloamroot Thicket | no | Blighted Goblins, Gloam Spiders and Briar Treants; east edge leads to Thornheart Hollow |
+| Thornheart Hollow | no | The Thornheart Ancient boss; west edge returns to Gloamroot Thicket |
+| Saffron Dunes | no | Mummies; a Town portal is available after your hero defeats the Goblin King |
+| Sunken Necropolis | no | The Mummy Pharaoh boss; after defeating it, a level-10 portal opens to The Scarred Sands |
+| The Scarred Sands | no | Stronger Sand Scorpions and Sand Snakes; east edge leads to Scorched Burrow |
+| Scorched Burrow | no | The Scorpion Monarch boss; west edge returns to The Scarred Sands |
 | The Ashen Arena | no | Arena matches only; each match gets its own copy |
+
+The first Goblin King defeat permanently opens a portal from the Deeper Forest to Gloamroot Thicket. Each hero must personally hit and defeat the Goblin King, and be level 5, to see and enter that portal; the world-wide unlock and shared quest credit alone are not enough. The portal survives the king's respawns and server restarts. Stronger enemies award more XP and gold. Walk east through Gloamroot to reach Thornheart Hollow, then west to return; the Thornheart Ancient respawns there after defeat.
+
+The Saffron Dunes portal is visible in Etheryn Town from the start, but trying it before personally defeating the Goblin King gives a warning and leaves the hero in Town. That defeat unlocks the portal for that hero; the unlock is saved and does not depend on the global Gloamroot portal. Mummies roam Saffron Dunes; walk east to the Sunken Necropolis to fight the Mummy Pharaoh. Defeating the Pharaoh personally reveals a portal there to The Scarred Sands; it requires level 10 to enter. Scarred Sands has stronger scorpions and snakes with better rewards. Walk east to reach Scorched Burrow and fight the Scorpion Monarch, then walk west to return. A portal in The Scarred Sands returns to the Sunken Necropolis; use the Saffron Dunes portal to return to Town.
 
 **Quests** (a chain from Seraphel):
 1. *Goblin Trouble*: defeat 3 Goblins.
 2. *Crown of Rot*: defeat the Goblin King (unlocked by quest 1).
+3. *The Heart of Gloamroot*: defeat the Thornheart Ancient in Thornheart Hollow (unlocked by quest 2).
 
 The Quest Log window (**K**) lists every quest as in progress, ready to turn in, available, completed or locked, with its objective, progress and reward.
+
+**Inventory** (the backtick key or **Bag**) opens a centered modal with a paper-doll equipment view, item grid and tabs for weapons, armor, headgear and consumables. Identical items stack together; use or equip an item from its stack.
 
 **Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, parties with voice chat, and arena matches between parties.
 

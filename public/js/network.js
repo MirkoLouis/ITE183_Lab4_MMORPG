@@ -37,6 +37,8 @@
  *   monster:respawned publicMonster
  *   monsters:moved    [{ id, x, facing, aggro }]   (~10 Hz, only changed monsters)
  *   monster:skill     { monsterId, skill: 'horde'|'slam'|'crush_windup'|'crush'|'crush_miss'|'spear', ... }
+ *   portal:unlocked   { roomId, portal }
+ *   area:unlocked     { area, message }                (personal progression notification)
  *   player:stunned    { playerId, until }
  *   boss:defeated     { name, killers[] }            (server-wide)
  *   chat:system       { message }                    (server-wide system line)
@@ -62,7 +64,7 @@ const SERVER_EVENTS = [
     'player:downed', 'player:revived',
     'player:inspected',
     'combat:damage', 'monster:died', 'monster:respawned', 'monsters:moved',
-    'monster:skill', 'player:stunned', 'boss:defeated', 'chat:system', 'player:equipment',
+    'monster:skill', 'player:stunned', 'boss:defeated', 'portal:unlocked', 'area:unlocked', 'chat:system', 'player:equipment',
     'chat:message',
     'quest:accepted', 'quest:progress', 'quest:completed',
     'shop:bought', 'inventory:updated',

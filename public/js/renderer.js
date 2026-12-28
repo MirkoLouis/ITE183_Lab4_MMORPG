@@ -11,10 +11,14 @@
  * The class is named CanvasRenderer (not Renderer) so that the bare
  * identifier `Renderer` resolves to the window singleton below, not the class.
  */
-const WORLD_THEMES = ['market', 'town', 'forest', 'deep', 'arena'];
+const WORLD_THEMES = ['market', 'town', 'forest', 'deep', 'blighted', 'desert', 'desert-danger', 'arena'];
+const THEME_ASSETS = { blighted: 'deep', desert: 'deep', 'desert-danger': 'deep' };
 
 // Sky colour above the top of the sky tile, per theme
-const SKY_TOP = { market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102', arena: '#1a0a14' };
+const SKY_TOP = {
+    market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102',
+    blighted: '#100316', desert: '#b97734', 'desert-danger': '#32150e', arena: '#1a0a14',
+};
 
 class CanvasRenderer {
     constructor(canvas) {
@@ -133,22 +137,51 @@ class CanvasRenderer {
         const { ctx, canvas } = this;
         const horizon = this._groundY();
         const key = WORLD_THEMES.includes(theme) ? theme : 'town';
+        const assetTheme = THEME_ASSETS[key] || key;
 
         // Sky: 64x48 tile scaled to reach the horizon, top colour above it
         const skyScale = Math.ceil(horizon / 48);
         ctx.fillStyle = SKY_TOP[key];
         ctx.fillRect(0, 0, canvas.width, horizon);
-        this._tileRow(`sky-${key}`, 0, skyScale, 0.1, horizon);
+        this._tileRow(`sky-${assetTheme}`, 0, skyScale, 0.1, horizon);
+
+        if (key === 'desert' || key === 'desert-danger') {
+            const dangerous = key === 'desert-danger';
+            ctx.fillStyle = dangerous ? 'rgba(220,105,55,0.85)' : 'rgba(255,220,145,0.9)';
+            ctx.beginPath();
+            ctx.arc(canvas.width * 0.78 - this.camera.x * 0.03, 92, 38, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
         // Moon over the forests, then the far mountains / tree line
-        if (key === 'forest' || key === 'deep') {
-            const moon = Sprites.getSprite(`moon-${key}`, 0);
+        if (key === 'forest' || key === 'deep' || key === 'blighted') {
+            const moon = Sprites.getSprite(`moon-${assetTheme}`, 0);
             if (moon) {
                 ctx.imageSmoothingEnabled = false;
                 ctx.drawImage(moon, Math.round(canvas.width * 0.7 - this.camera.x * 0.05), 40, 48, 48);
             }
         }
-        this._tileRow(`far-${key}`, 0, 4, 0.25, horizon);
+        this._tileRow(`far-${assetTheme}`, 0, 4, 0.25, horizon);
+        if (key === 'desert' || key === 'desert-danger') {
+            const dangerous = key === 'desert-danger';
+            ctx.fillStyle = dangerous ? 'rgba(119,57,34,0.82)' : 'rgba(210,153,83,0.82)';
+            ctx.beginPath();
+            ctx.ellipse(canvas.width * 0.25 - this.camera.x * 0.12, horizon + 42, canvas.width * 0.72, 96, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = dangerous ? 'rgba(78,34,23,0.92)' : 'rgba(173,111,53,0.88)';
+            ctx.beginPath();
+            ctx.ellipse(canvas.width * 0.86 - this.camera.x * 0.08, horizon + 64, canvas.width * 0.82, 118, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        const skyTint = {
+            blighted: 'rgba(42,0,48,0.48)',
+            desert: 'rgba(210,133,50,0.34)',
+            'desert-danger': 'rgba(58,17,8,0.62)',
+        }[key];
+        if (skyTint) {
+            ctx.fillStyle = skyTint;
+            ctx.fillRect(0, 0, canvas.width, horizon);
+        }
     }
 
     /** Repeat one sprite frame across the canvas, bottom edge at `bottom`, scrolled by `parallax`. */
@@ -170,9 +203,19 @@ class CanvasRenderer {
         const W = canvas.width;
         const gy = this._groundY();
         const key = WORLD_THEMES.includes(room.theme) ? room.theme : 'town';
+        const assetTheme = THEME_ASSETS[key] || key;
 
         // 16x16 tile at 2x, scrolled with the world
-        for (let y = gy; y < canvas.height; y += 32) this._tileRow(`ground-${key}`, 0, 2, 1, y + 32);
+        for (let y = gy; y < canvas.height; y += 32) this._tileRow(`ground-${assetTheme}`, 0, 2, 1, y + 32);
+        const groundTint = {
+            blighted: 'rgba(54,8,38,0.5)',
+            desert: 'rgba(190,118,36,0.55)',
+            'desert-danger': 'rgba(70,24,10,0.64)',
+        }[key];
+        if (groundTint) {
+            ctx.fillStyle = groundTint;
+            ctx.fillRect(0, gy, W, canvas.height - gy);
+        }
 
         // Darken everything outside the room's bounds
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -214,6 +257,24 @@ class CanvasRenderer {
                 this._drawFog('rgba(70,10,10,0.4)');
                 [300, 650, 900, 1300, 1420].forEach(wx => this._prop('skull', 0, wx, 2));
                 this._prop('throne', 0, 1100);
+                break;
+            case 'blighted':
+                [120, 320, 540, 740, 980, 1200, 1480].forEach(wx => this._prop('dead-tree-deep', 0, wx));
+                this._drawGlowingEyes();
+                this._drawFog('rgba(82,18,92,0.58)');
+                [210, 440, 690, 940, 1190, 1450].forEach(wx => this._prop('skull', 0, wx, 2));
+                break;
+            case 'desert':
+                [300, 820, 1380].forEach(wx => this._prop('dead-tree-deep', 0, wx));
+                [260, 570, 930, 1240, 1510].forEach(wx => this._prop('skull', 0, wx, 2));
+                [620, 1120].forEach(wx => this._drawTorch(wx));
+                this._drawFog('rgba(196,139,70,0.17)');
+                break;
+            case 'desert-danger':
+                [260, 760, 1260].forEach(wx => this._prop('dead-tree-deep', 0, wx));
+                [220, 500, 850, 1160, 1460].forEach(wx => this._prop('skull', 0, wx, 2));
+                this._drawGlowingEyes();
+                this._drawFog('rgba(94,30,14,0.55)');
                 break;
             case 'arena':
                 [120, 520, 1080, 1480].forEach(wx => this._prop('arena-banner', Math.floor(t / 700), wx));
@@ -330,7 +391,8 @@ class CanvasRenderer {
         ctx.fillStyle = '#c080ff';
         ctx.font = 'bold 12px Cinzel, serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`✦ ${roomNames[portal.to] || portal.label} ✦`, sx, sy - 52);
+        const requirement = portal.minLevel ? ` · Lv ${portal.minLevel}` : '';
+        ctx.fillText(`✦ ${roomNames[portal.to] || portal.label}${requirement} ✦`, sx, sy - 52);
     }
 
     /** Dashed ring on the ground showing the aimed skill's reach. */
@@ -427,11 +489,11 @@ class CanvasRenderer {
             }
 
             // Body: attack frame right after a hit, walk cycle while moving
-            const key = m.sprite === 'goblin_king' ? 'goblin_king' : 'goblin';
+            const key = ['goblin_king', 'dead-tree-deep'].includes(m.sprite) ? m.sprite : 'goblin';
             const attacking = Date.now() - (this.slashEffects.get(m.id)?.born ?? 0) < 250;
             const frame = attacking ? 'attack'
                 : moving || m.aggro ? (Math.floor(Date.now() / 180) % 2 ? 'walk-2' : 'walk-1') : 'idle';
-            const body = Sprites.getSprite(key, frame, flashing);
+            const body = Sprites.getSprite(key, frame, flashing, m.tint);
             if (body) {
                 const w = body.width * 3, h = body.height * 3;
                 flipDraw(this.ctx, sx, sy, facing, () => {
@@ -465,7 +527,7 @@ class CanvasRenderer {
             this._drawSlash(m.id, sx, sy - m.height * 0.5);
 
             // HP bar + name
-            const barW = m.sprite === 'goblin_king' ? 100 : 50;
+            const barW = m.boss ? 100 : 50;
             const by   = sy - m.height - 18;
             const pct  = Math.max(0, m.hp / m.maxHp);
             this.ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -474,8 +536,8 @@ class CanvasRenderer {
             this.ctx.fillRect(sx - barW / 2, by, barW, 6);
             this.ctx.fillStyle = pct > 0.5 ? '#20c020' : pct > 0.25 ? '#e0a020' : '#e02020';
             this.ctx.fillRect(sx - barW / 2, by, barW * pct, 6);
-            this.ctx.fillStyle = m.sprite === 'goblin_king' ? '#ffb030' : '#ff6060';
-            this.ctx.font = `bold ${m.sprite === 'goblin_king' ? 13 : 10}px sans-serif`;
+            this.ctx.fillStyle = m.boss ? '#ffb030' : '#ff6060';
+            this.ctx.font = `bold ${m.boss ? 13 : 10}px sans-serif`;
             this.ctx.textAlign = 'center';
             this.ctx.fillText(m.name, sx, by - 5);
         });

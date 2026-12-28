@@ -264,7 +264,11 @@
             .char-grid { grid-template-columns: minmax(0, 1fr); }
         }
         @media (max-width: 600px) {
-            .class-grid { grid-template-columns: minmax(0, 1fr); }
+            .class-carousel { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+            .class-carousel-arrow { grid-row: 1; }
+            #class-prev { grid-column: 1; justify-self: start; }
+            #class-next { grid-column: 1; justify-self: end; }
+            .class-card-slot { grid-row: 2; grid-column: 1; }
             .char-steps { gap: 0.75rem; font-size: 0.75rem; }
         }
 
@@ -311,31 +315,45 @@
         #hero-name::placeholder { color: var(--text-dim); font-size: 0.85rem; }
 
         /* Class selector */
-        .class-grid {
+        .class-carousel {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.6rem;
+            grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+            align-items: center;
+            gap: 0.75rem;
+            width: 100%;
+            max-width: 42rem;
+            margin: 0 auto;
         }
-
+        .class-card-slot { display: flex; justify-content: center; min-width: 0; }
+        .class-carousel-arrow {
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0;
+            color: var(--gold-light);
+            background: rgba(5,3,15,0.8);
+            border: 1px solid var(--gold-dark);
+            border-radius: 50%;
+            font-size: 1.6rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .class-carousel-arrow:hover { border-color: var(--gold-light); background: rgba(40,20,5,0.85); }
         .class-card {
+            width: 100%;
+            max-width: 34rem;
+            min-height: 27rem;
             background: rgba(5,3,15,0.7);
             border: 1px solid var(--panel-border);
             border-radius: 5px;
             padding: 0.7rem 0.8rem;
-            cursor: pointer;
-            transition: border-color 0.2s, background 0.2s, transform 0.15s;
             position: relative;
-        }
-        .class-card:hover {
-            border-color: var(--gold-dark);
-            background: rgba(20,12,40,0.9);
-            transform: translateY(-1px);
         }
         .class-card.selected {
             border-color: var(--gold);
             background: rgba(40,20,5,0.85);
             box-shadow: 0 0 12px rgba(201,168,76,0.3);
         }
+        .class-carousel-status { margin: 0.5rem 0 0; color: var(--gold-light); text-align: center; font-size: 0.8rem; }
         .class-card .class-icon { font-size: 1.8rem; margin-bottom: 0.3rem; }
         .class-card .class-name {
             font-family: 'Cinzel', serif;
@@ -385,26 +403,50 @@
         .class-skill .cs-tag  { font-size: 0.62rem; color: #c0a0ff; margin-left: 0.4rem; letter-spacing: 0.1em; }
         .class-skill .cs-desc { font-size: 0.76rem; color: var(--text-dim); line-height: 1.4; margin-top: 0.15rem; }
 
-        /* Color picker */
-        .color-picker-row {
-            display: flex;
-            gap: 0.6rem;
-            flex-wrap: wrap;
-            margin-top: 0.5rem;
-        }
-        .color-swatch {
-            width: 44px; height: 44px; padding: 0;
-            border-radius: 50%;
-            border: 2px solid transparent;
+        /* Appearance sliders */
+        .appearance-control { margin-top: 0.5rem; }
+        .appearance-control input[type="range"] {
+            display: block;
+            width: 100%;
+            height: 1.25rem;
+            margin: 0.4rem 0 0;
+            appearance: none;
+            background: transparent;
             cursor: pointer;
-            transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .color-swatch:hover { transform: scale(1.15); }
-        .color-swatch.selected {
-            border-color: var(--gold-light);
-            box-shadow: 0 0 10px rgba(240,208,128,0.7);
-            transform: scale(1.2);
+        .appearance-control input[type="range"]::-webkit-slider-runnable-track {
+            height: 0.65rem;
+            border: 1px solid rgba(240,208,128,0.4);
+            border-radius: 1rem;
+            background: var(--slider-gradient);
         }
+        .appearance-control input[type="range"]::-moz-range-track {
+            height: 0.65rem;
+            border: 1px solid rgba(240,208,128,0.4);
+            border-radius: 1rem;
+            background: var(--slider-gradient);
+        }
+        .appearance-control input[type="range"]::-webkit-slider-thumb {
+            width: 1.15rem;
+            height: 1.15rem;
+            margin-top: -0.3rem;
+            appearance: none;
+            border: 2px solid var(--gold-light);
+            border-radius: 50%;
+            background: var(--void);
+            box-shadow: 0 0 6px rgba(240,208,128,0.7);
+        }
+        .appearance-control input[type="range"]::-moz-range-thumb {
+            width: 0.9rem;
+            height: 0.9rem;
+            border: 2px solid var(--gold-light);
+            border-radius: 50%;
+            background: var(--void);
+            box-shadow: 0 0 6px rgba(240,208,128,0.7);
+        }
+        .appearance-value { display: flex; align-items: center; gap: 0.5rem; color: var(--text-dim); font-size: 0.75rem; }
+        .appearance-swatch { width: 1rem; height: 1rem; border: 1px solid rgba(240,208,128,0.6); border-radius: 50%; }
+        .slider-ends { display: flex; justify-content: space-between; color: var(--text-dim); font-size: 0.7rem; }
 
         /* Character preview canvas */
         #char-preview-canvas {
@@ -440,7 +482,7 @@
         }
 
         .char-steps {
-            display: flex; gap: 1.5rem; list-style: none; counter-reset: step;
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; list-style: none; counter-reset: step;
             margin-bottom: 1rem; color: var(--text-light); font-size: 0.85rem;
         }
         .char-steps li { counter-increment: step; opacity: 0.6; }
@@ -465,7 +507,7 @@
         }
         .choice-card:hover { border-color: var(--gold-dark); }
         .choice-card.selected { border-color: var(--gold); background: rgba(40,20,5,0.85); }
-        .choice-card:focus-visible, .class-card:focus-visible, .color-swatch:focus-visible, .char-nav:focus-visible, #enter-btn:focus-visible {
+        .choice-card:focus-visible, .class-carousel-arrow:focus-visible, .appearance-control input:focus-visible, .char-nav:focus-visible, #enter-btn:focus-visible {
             outline: 2px solid var(--gold-light); outline-offset: 2px;
         }
         .choice-name { color: var(--gold-light); font-size: 0.95rem; }
@@ -617,7 +659,7 @@
             cursor: crosshair;
         }
 
-        /* ------- SIDE PANEL (inventory / quests / stats) ------- */
+        /* ------- SIDE PANEL (inventory launcher / quests / stats) ------- */
         #side-panel {
             position: absolute;
             top: 10px; right: 10px; bottom: 10px;
@@ -881,7 +923,35 @@
             background: rgba(5,3,12,0.72);
             border-color: var(--gold-dark);
         }
-        #chat-messages {
+        #chat-box.logs-active {
+            pointer-events: auto;
+            background: rgba(5,3,12,0.72);
+            border-color: var(--gold-dark);
+        }
+        .chat-tabs {
+            display: flex;
+            flex: none;
+            pointer-events: auto;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .chat-tab {
+            flex: 1;
+            min-height: 32px;
+            color: var(--text-dim);
+            background: rgba(5,3,15,0.55);
+            border: 0;
+            border-bottom: 2px solid transparent;
+            font: inherit;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .chat-tab[aria-selected="true"] {
+            color: var(--gold-light);
+            border-bottom-color: var(--gold);
+            background: rgba(40,20,5,0.55);
+        }
+        .chat-tab:focus-visible { outline: 2px solid var(--gold-light); outline-offset: -2px; }
+        .chat-view {
             flex: 1;
             overflow-y: hidden;
             padding: 0.45rem 0.65rem;
@@ -892,7 +962,9 @@
             scrollbar-width: thin;
             scrollbar-color: var(--panel-border) transparent;
         }
-        #chat-box.active #chat-messages { overflow-y: auto; }
+        #chat-logs { pointer-events: auto; }
+        #chat-box.active .chat-view, #chat-box.logs-active .chat-view { overflow-y: auto; }
+        #chat-box.logs-active #chat-input-row { display: none; }
         .chat-line { margin-bottom: 0.2rem; word-break: break-word; }
         .chat-line .chat-who { color: var(--gold); font-weight: bold; }
         .chat-line .chat-sys { color: #b8b8e8; font-style: italic; }
@@ -1036,7 +1108,7 @@
                 display: flex; top: 8px; left: 8px; right: 84px; width: auto; max-width: none;
                 pointer-events: auto; background: rgba(5,3,12,0.85);
             }
-            #canvas-wrap.chat-open #chat-messages { overflow-y: auto; }
+            #canvas-wrap.chat-open .chat-view { overflow-y: auto; }
             #side-panel { right: 84px; bottom: 120px; max-width: calc(100% - 92px); }
             #canvas-wrap.panel-open #chat-box { right: 84px; }
             #quest-log, #canvas-wrap.has-party #quest-log {
@@ -1408,6 +1480,132 @@
         }
         .modal-subtitle { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 0.9rem; letter-spacing: 0.08em; }
         .modal-buttons { display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem; flex-wrap: wrap; }
+
+        /* ------- INVENTORY MODAL ------- */
+        #inventory-modal {
+            position: fixed; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            padding: 1rem;
+            background: rgba(0,0,0,0.72);
+            z-index: 280;
+        }
+        #inventory-modal[hidden] { display: none; }
+        #inventory-window {
+            width: min(1040px, 96vw);
+            height: min(740px, 92vh);
+            max-height: calc(100dvh - 2rem);
+            display: flex; flex-direction: column;
+            overflow: hidden;
+            background: var(--panel-bg);
+            border: 1px solid var(--gold-dark);
+            border-radius: 7px;
+            padding: 1rem;
+            box-shadow: 0 0 34px rgba(0,0,0,0.85);
+        }
+        .inventory-header {
+            display: flex; align-items: center; gap: 1rem;
+            padding-bottom: 0.7rem;
+            border-bottom: 1px solid var(--gold-dark);
+        }
+        .inventory-heading { flex: 1; min-width: 0; }
+        .inventory-title {
+            font-family: 'Cinzel Decorative', serif;
+            color: var(--gold-light);
+            font-size: 1.2rem;
+        }
+        #inventory-summary { color: var(--text-dim); font-size: 0.72rem; margin-top: 0.15rem; }
+        #inventory-close {
+            flex: 0 0 auto;
+            width: 40px; height: 40px;
+            border: 1px solid var(--panel-border);
+            border-radius: 4px;
+            color: var(--text-dim); background: rgba(5,3,15,0.7);
+            font-size: 1rem; cursor: pointer;
+        }
+        #inventory-close:hover { color: var(--gold-light); border-color: var(--gold); }
+        #inventory-close:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+        #inventory-content { flex: 1; min-height: 0; padding-top: 0.8rem; }
+        .inventory-layout {
+            display: grid;
+            grid-template-columns: 310px minmax(0, 1fr);
+            gap: 1rem;
+            height: 100%; min-height: 0;
+        }
+        .inventory-equipped {
+            min-width: 0;
+            border-right: 1px solid rgba(201,168,76,0.2);
+            padding-right: 0.8rem;
+        }
+        .inventory-equipped .panel-section-title { margin-top: 0; }
+        .inventory-bag { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        .inventory-categories { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.65rem; }
+        .inventory-category {
+            flex: 1 1 auto;
+            padding: 0.42rem 0.5rem;
+            font-size: 0.62rem;
+            white-space: nowrap;
+        }
+        .inventory-category[aria-pressed="true"] {
+            color: var(--gold-light); border-color: var(--gold);
+            background: rgba(201,168,76,0.12);
+        }
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+            align-content: start;
+            gap: 0.55rem;
+            flex: 1; min-height: 0;
+            overflow-y: auto;
+            padding: 0.15rem 0.25rem 0.25rem 0;
+            scrollbar-width: thin;
+            scrollbar-color: var(--panel-border) transparent;
+        }
+        .inventory-card {
+            position: relative;
+            min-width: 0; min-height: 150px;
+            display: flex; flex-direction: column; align-items: center;
+            gap: 0.3rem;
+            padding: 0.65rem 0.45rem 0.5rem;
+            text-align: center;
+            background: rgba(5,3,15,0.72);
+            border: 1px solid var(--panel-border);
+            border-radius: 5px;
+        }
+        .inventory-card:hover { border-color: var(--gold-dark); }
+        .inventory-item-icon { display: grid; place-items: center; height: 46px; }
+        .inventory-item-icon .item-icon { width: 42px; height: 42px; }
+        .inventory-stack-count {
+            position: absolute; top: 5px; right: 6px;
+            padding: 0.08rem 0.28rem;
+            border: 1px solid var(--gold-dark); border-radius: 3px;
+            color: #fff; background: rgba(4,2,12,0.9);
+            font-size: 0.68rem; font-weight: 700;
+        }
+        .inventory-item-name {
+            color: var(--text-light); font-size: 0.7rem; line-height: 1.25;
+            overflow-wrap: anywhere;
+        }
+        .inventory-item-stats {
+            color: var(--text-dim); font-size: 0.62rem; line-height: 1.3;
+            min-height: 1.2em;
+        }
+        .inventory-card .btn-fantasy { margin-top: auto; width: 100%; }
+        .inventory-empty { grid-column: 1 / -1; align-self: start; }
+
+        @media (max-width: 760px), (max-height: 600px) {
+            #inventory-window { width: 96vw; height: 92vh; padding: 0.75rem; }
+            .inventory-layout { grid-template-columns: 1fr; overflow-y: auto; }
+            .inventory-equipped {
+                display: flex; flex-direction: column; align-items: center;
+                border-right: 0; border-bottom: 1px solid rgba(201,168,76,0.2);
+                padding: 0 0 0.6rem;
+            }
+            .inventory-equipped .panel-section-title { align-self: stretch; }
+            .inventory-equipped .paper-doll { transform: scale(0.82); transform-origin: top center; margin-bottom: -2.3rem; }
+            .inventory-bag { min-height: 300px; }
+            .inventory-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+        }
+
         .dialog-text {
             font-family: 'Uncial Antiqua', cursive;
             font-size: 0.9rem; line-height: 1.8;
@@ -1659,8 +1857,9 @@
         <h2 id="char-title">Create Your Hero</h2>
         <ol class="char-steps">
             <li data-step="1">Look</li>
-            <li data-step="2">Origin &amp; trait</li>
-            <li data-step="3">Oath &amp; companion</li>
+            <li data-step="2">Class</li>
+            <li data-step="3">Origin &amp; trait</li>
+            <li data-step="4">Oath &amp; companion</li>
         </ol>
 
         <div class="char-grid">
@@ -1674,23 +1873,32 @@
                 <input id="hero-name" type="text" maxlength="18" autocomplete="off"
                        placeholder="3 to 18 characters" oninput="updatePreview()" />
                 <h3>Colour</h3>
-                <div class="color-picker-row" id="color-picker" role="group" aria-label="Colour"></div>
+                <div class="appearance-control" id="color-picker"></div>
                 <h3>Skin</h3>
-                <div class="color-picker-row" id="skin-picker" role="group" aria-label="Skin"></div>
+                <div class="appearance-control" id="skin-picker"></div>
                 <h3>Hair</h3>
-                <div class="color-picker-row" id="hair-picker" role="group" aria-label="Hair"></div>
-                <h3>Class</h3>
-                <div class="class-grid" id="class-grid" role="group" aria-label="Class"></div>
+                <div class="appearance-control" id="hair-picker"></div>
             </section>
 
             <section class="char-panel char-step" data-step="2" hidden>
+                <h3 tabindex="-1">Class</h3>
+                <p id="class-data-error" class="class-desc" role="status"></p>
+                <div class="class-carousel" role="group" aria-label="Choose a hero class">
+                    <button id="class-prev" type="button" class="class-carousel-arrow" aria-label="Previous class">‹</button>
+                    <div id="class-card-slot" class="class-card-slot"></div>
+                    <button id="class-next" type="button" class="class-carousel-arrow" aria-label="Next class">›</button>
+                </div>
+                <p id="class-carousel-status" class="class-carousel-status" aria-live="polite"></p>
+            </section>
+
+            <section class="char-panel char-step" data-step="3" hidden>
                 <h3 tabindex="-1">Origin</h3>
                 <div class="choice-grid" id="origin-grid" role="group" aria-label="Origin"></div>
                 <h3>Trait</h3>
                 <div class="choice-grid" id="trait-grid" role="group" aria-label="Trait"></div>
             </section>
 
-            <section class="char-panel char-step" data-step="3" hidden>
+            <section class="char-panel char-step" data-step="4" hidden>
                 <h3 tabindex="-1">Oath</h3>
                 <div class="choice-grid one-col" id="oath-list" role="group" aria-label="Oath"></div>
                 <h3>Companion</h3>
@@ -1817,7 +2025,14 @@
 
                 <!-- Chat (floating, right; click-through until Enter) -->
                 <div id="chat-box">
-                    <div id="chat-messages"></div>
+                    <div class="chat-tabs" role="tablist" aria-label="Chat views">
+                        <button id="chat-tab-chat" class="chat-tab" type="button" role="tab"
+                                aria-selected="true" aria-controls="chat-messages">Chat</button>
+                        <button id="chat-tab-logs" class="chat-tab" type="button" role="tab"
+                                aria-selected="false" aria-controls="chat-logs">Logs</button>
+                    </div>
+                    <div id="chat-messages" class="chat-view" role="tabpanel" aria-labelledby="chat-tab-chat"></div>
+                    <div id="chat-logs" class="chat-view" role="tabpanel" aria-labelledby="chat-tab-logs" hidden></div>
                     <div id="chat-input-row">
                         <input id="chat-input" type="text" placeholder="Press Enter to chat… (/wave /dance /cheer)"
                                maxlength="120" autocomplete="off" />
@@ -1838,10 +2053,10 @@
                     </div>
                 </section>
 
-                <!-- SIDE PANEL (floating, right; J=Inventory, K=Quests, L=Stats) -->
+                <!-- SIDE PANEL (floating, right; backtick=Inventory, K=Quests, L=Stats) -->
                 <div id="side-panel">
                     <div id="side-panel-tabs">
-                        <div class="side-tab active" data-tab="inventory">Inv · J</div>
+                        <div class="side-tab active" data-tab="inventory">Inv · `</div>
                         <div class="side-tab" data-tab="quests">Quests · K</div>
                         <div class="side-tab" data-tab="stats">Stats · L</div>
                     </div>
@@ -1942,6 +2157,20 @@
 
     <!-- Modal (NPC dialogue, shop, inspect) -->
     <div id="modal"><div id="modal-box"></div></div>
+
+    <!-- Inventory modal (J) -->
+    <div id="inventory-modal" hidden aria-hidden="true">
+        <section id="inventory-window" role="dialog" aria-modal="true" aria-labelledby="inventory-title">
+            <header class="inventory-header">
+                <div class="inventory-heading">
+                    <div id="inventory-title" class="inventory-title">Inventory</div>
+                    <div id="inventory-summary"></div>
+                </div>
+                <button id="inventory-close" type="button" aria-label="Close inventory" title="Close (Esc)">✕</button>
+            </header>
+            <div id="inventory-content"></div>
+        </section>
+    </div>
 
     <!-- Player action menu (Challenge / Invite / Inspect) -->
     <div id="player-menu"></div>
@@ -2174,17 +2403,6 @@
             },
         ];
 
-        const COLORS = [
-            { label: 'Crimson',  hex: '#e74c3c' },
-            { label: 'Sapphire', hex: '#2980b9' },
-            { label: 'Emerald',  hex: '#27ae60' },
-            { label: 'Violet',   hex: '#8e44ad' },
-            { label: 'Amber',    hex: '#e67e22' },
-            { label: 'Cyan',     hex: '#1abc9c' },
-            { label: 'Gold',     hex: '#f1c40f' },
-            { label: 'Rose',     hex: '#e91e8c' },
-        ];
-
         /* Chosen hero: look, origin, trait, oath and companion */
         window.charState = {
             step:      1,
@@ -2230,10 +2448,8 @@
 
         /** One class card: header, description, HP/MP line, Q W E R skills. */
         function buildClassCard(cls, data) {
-            const card = el('button', 'class-card' + (cls.id === charState.classId ? ' selected' : ''));
-            card.type = 'button';
+            const card = el('article', 'class-card');
             card.dataset.cls = cls.id;
-            card.setAttribute('aria-pressed', String(cls.id === charState.classId));
 
             // Header + description
             const head = el('div', 'class-head');
@@ -2276,21 +2492,80 @@
             button.classList.add('selected');
         }
 
-        /** A row of round colour buttons that sets charState[key]. */
-        function buildSwatches(containerId, colours, key) {
-            const row = document.getElementById(containerId);
-            row.replaceChildren();
-            colours.forEach(({ label, hex }) => {
-                const sw = el('button', 'color-swatch');
-                sw.type = 'button';
-                sw.style.background = hex;
-                sw.setAttribute('aria-label', label);
-                sw.setAttribute('aria-pressed', 'false');
-                sw.title = label;
-                sw.onclick = () => { choose(row, sw); charState[key] = hex; updatePreview(); };
-                if (hex === charState[key]) choose(row, sw);
-                row.appendChild(sw);
-            });
+        function hexToRgb(hex) {
+            return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+        }
+
+        function rgbToHex([r, g, b]) {
+            return `#${[r, g, b].map(value => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+        }
+
+        function interpolateColors(colors, position) {
+            const scaled = position / 1200 * (colors.length - 1);
+            const index = Math.min(colors.length - 2, Math.floor(scaled));
+            const progress = scaled - index;
+            const start = hexToRgb(colors[index]);
+            const end = hexToRgb(colors[index + 1]);
+            return rgbToHex(start.map((value, i) => value + (end[i] - value) * progress));
+        }
+
+        function hueToHex(hue) {
+            const chroma = (1 - Math.abs(2 * 0.57 - 1)) * 0.78;
+            const section = hue / 60;
+            const secondary = chroma * (1 - Math.abs(section % 2 - 1));
+            const rgb = section < 1 ? [chroma, secondary, 0]
+                : section < 2 ? [secondary, chroma, 0]
+                : section < 3 ? [0, chroma, secondary]
+                : section < 4 ? [0, secondary, chroma]
+                : section < 5 ? [secondary, 0, chroma]
+                : [chroma, 0, secondary];
+            const offset = 0.57 - chroma / 2;
+            return rgbToHex(rgb.map(value => (value + offset) * 255));
+        }
+
+        function hexToHue(hex) {
+            const [r, g, b] = hexToRgb(hex).map(value => value / 255);
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            if (max === min) return 0;
+            const delta = max - min;
+            const hue = max === r ? 60 * ((g - b) / delta % 6)
+                : max === g ? 60 * ((b - r) / delta + 2)
+                : 60 * ((r - g) / delta + 4);
+            return Math.round((hue + 360) % 360);
+        }
+
+        function buildColorSlider(containerId, label, key, initialPosition, colorAt, background, endLabels = null) {
+            const container = document.getElementById(containerId);
+            const slider = el('input');
+            slider.type = 'range';
+            slider.id = `${containerId}-slider`;
+            slider.min = '0';
+            slider.max = '1200';
+            slider.step = '1';
+            slider.value = String(initialPosition);
+            slider.setAttribute('aria-label', label);
+            slider.style.setProperty('--slider-gradient', background);
+
+            const output = el('output', 'appearance-value');
+            output.htmlFor = slider.id;
+            const swatch = el('span', 'appearance-swatch');
+            const value = el('span');
+            output.append(swatch, value);
+
+            const update = () => {
+                charState[key] = colorAt(Number(slider.value));
+                swatch.style.backgroundColor = charState[key];
+                value.textContent = charState[key].toUpperCase();
+                updatePreview();
+            };
+            slider.addEventListener('input', update);
+            container.replaceChildren(output, slider);
+            if (endLabels) {
+                const ends = el('div', 'slider-ends');
+                ends.append(el('span', '', endLabels[0]), el('span', '', endLabels[1]));
+                container.appendChild(ends);
+            }
+            update();
         }
 
         /** Cards for origins, traits, oaths or companions; sets charState[key]. */
@@ -2314,32 +2589,59 @@
            BUILD CHARACTER CREATION UI
         ------------------------------------------------------- */
         async function buildCharCreation() {
-            buildSwatches('color-picker', COLORS, 'color');
+            const colorStops = ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0000'];
+            const colorGradient = `linear-gradient(90deg, ${colorStops.join(', ')})`;
+            buildColorSlider('color-picker', 'Hero colour', 'color',
+                Math.round(hexToHue(charState.color) / 360 * 1200),
+                position => hueToHex(position / 1200 * 360), colorGradient);
 
-            /* Class cards (skills from the server) */
-            const grid = document.getElementById('class-grid');
-            grid.replaceChildren(el('div', 'class-desc', 'Loading classes…'));
+            /* Class carousel (skills from the server) */
+            const cardSlot = document.getElementById('class-card-slot');
+            cardSlot.replaceChildren(el('div', 'class-desc', 'Loading classes…'));
             const [data, options] = await Promise.all([loadServerClasses(), heroOptions ?? fetchOnce('/api/hero-options')]);
             heroOptions = options;
-            grid.replaceChildren();
-            if (!data) grid.appendChild(el('div', 'class-desc', "Couldn't load skill data. Reload the page to try again."));
+            cardSlot.replaceChildren();
+            document.getElementById('class-data-error').textContent = data ? '' : "Couldn't load skill data. Reload the page to try again.";
+
+            const classCards = new Map();
             CLASSES.forEach(cls => {
-                const card = buildClassCard(cls, data?.[cls.id]);
-                card.onclick = () => { choose(grid, card); charState.classId = cls.id; updatePreview(); };
-                grid.appendChild(card);
+                classCards.set(cls.id, buildClassCard(cls, data?.[cls.id]));
             });
+            let classIndex = Math.max(0, CLASSES.findIndex(cls => cls.id === charState.classId));
+            const previous = document.getElementById('class-prev');
+            const next = document.getElementById('class-next');
+            const status = document.getElementById('class-carousel-status');
+            const showClass = index => {
+                classIndex = (index + CLASSES.length) % CLASSES.length;
+                const cls = CLASSES[classIndex];
+                const card = classCards.get(cls.id);
+                charState.classId = cls.id;
+                classCards.forEach((other, id) => other.classList.toggle('selected', id === cls.id));
+                cardSlot.replaceChildren(card);
+                previous.setAttribute('aria-label', `Previous class: ${CLASSES[(classIndex + CLASSES.length - 1) % CLASSES.length].name}`);
+                next.setAttribute('aria-label', `Next class: ${CLASSES[(classIndex + 1) % CLASSES.length].name}`);
+                status.textContent = `${cls.name} · ${classIndex + 1} of ${CLASSES.length}`;
+                updatePreview();
+            };
+            previous.onclick = () => showClass(classIndex - 1);
+            next.onclick = () => showClass(classIndex + 1);
+            showClass(classIndex);
 
             if (!options) {
                 document.getElementById('char-error').textContent = "Couldn't load the hero options. Reload the page to try again.";
                 document.getElementById('char-next').disabled = true;
                 return;
             }
-            const toneNames = ['Fair', 'Golden', 'Bronze', 'Deep'];
-            const hairNames = ['Black', 'Brown', 'Copper', 'Blond', 'Silver', 'Red'];
             charState.skin ??= options.skinTones[1];
             charState.hair ??= options.hairColors[1];
-            buildSwatches('skin-picker', options.skinTones.map((hex, i) => ({ hex, label: toneNames[i] ?? hex })), 'skin');
-            buildSwatches('hair-picker', options.hairColors.map((hex, i) => ({ hex, label: hairNames[i] ?? hex })), 'hair');
+            buildColorSlider('skin-picker', 'Skin tone', 'skin',
+                Math.round(options.skinTones.indexOf(charState.skin) / (options.skinTones.length - 1) * 1200),
+                position => interpolateColors(options.skinTones, position),
+                `linear-gradient(90deg, ${options.skinTones.join(', ')})`, ['Light', 'Dark']);
+            buildColorSlider('hair-picker', 'Hair colour', 'hair',
+                Math.round(options.hairColors.indexOf(charState.hair) / (options.hairColors.length - 1) * 1200),
+                position => interpolateColors(options.hairColors, position),
+                `linear-gradient(90deg, ${options.hairColors.join(', ')})`);
             buildChoices('origin-grid', Object.entries(options.origins).map(([id, o]) => ({ id, title: o.name, perk: o.perk, story: o.story })), 'origin');
             buildChoices('trait-grid', Object.entries(options.traits).map(([id, t]) => ({ id, title: t.name, perk: t.perk })), 'trait');
             buildChoices('oath-list', options.oaths.map((text, id) => ({ id, title: `“${text}”` })), 'oath');
@@ -2349,7 +2651,7 @@
         }
 
         /* -------------------------------------------------------
-           STEPS: 1 Look · 2 Origin & trait · 3 Oath & companion
+           STEPS: 1 Look · 2 Class · 3 Origin & trait · 4 Oath & companion
         ------------------------------------------------------- */
         function nameError() {
             const name = document.getElementById('hero-name').value.trim();
@@ -2366,8 +2668,8 @@
                 else li.removeAttribute('aria-current');
             });
             document.getElementById('char-back').disabled = step === 1;
-            document.getElementById('char-next').hidden = step === 3;
-            document.getElementById('enter-btn').hidden = step !== 3;
+            document.getElementById('char-next').hidden = step === 4;
+            document.getElementById('enter-btn').hidden = step !== 4;
             document.getElementById('char-error').textContent = '';
             updatePreview();
         }
