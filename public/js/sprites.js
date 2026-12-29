@@ -28,6 +28,7 @@ const DEFAULT_LOOK = { skin: '#e8c88a', hair: '#6a4020' };
 const SHEETS = {
     goblin:        { src: 'monsters/goblin-sheet.png',      w: 16, h: 22, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
     goblin_king:   { src: 'monsters/goblin-king-sheet.png', w: 32, h: 46, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
+    'blighted-goblin': { src: 'monsters/blighted-goblin-sheet.png', w: 24, h: 24, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
     'gloam-spider': { src: 'monsters/gloam-spider-sheet.png', w: 26, h: 16, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
     'briar-treant': { src: 'monsters/briar-treant-sheet.png', w: 42, h: 52, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
     'thornheart-ancient': { src: 'monsters/thornheart-ancient-sheet.png', w: 54, h: 60, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },

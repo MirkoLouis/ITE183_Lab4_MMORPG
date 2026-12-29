@@ -611,8 +611,7 @@ const MONSTER_TEMPLATES = {
     },
     'Blighted Goblin': {
         name: 'Blighted Goblin',
-        sprite: 'goblin',
-        tint: '#a52d55',
+        sprite: 'blighted-goblin',
         maxHp: 190,
         xp: 55,
         gold: 24,
@@ -627,7 +626,7 @@ const MONSTER_TEMPLATES = {
         speed: 125,
         leash: 600,
         width: 48,
-        height: 66,
+        height: 72,
     },
     'Gloam Spider': {
         name: 'Gloam Spider',
