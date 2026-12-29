@@ -20,6 +20,17 @@ const SKY_TOP = {
     blighted: '#100316', desert: '#3a2238', 'desert-danger': '#2c0e10', arena: '#1a0a14',
 };
 
+// Portal sprite and label colour by destination room; anything else is the purple swirl
+const PORTAL_LOOKS = {
+    'etheryn-town': { sprite: 'portal-town', color: '#80c0ff' },
+    'doomwood-forest': { sprite: 'portal-forest', color: '#80e090' },
+    'deeper-forest': { sprite: 'portal-deep', color: '#ff7890' },
+    'saffron-dunes': { sprite: 'portal-desert', color: '#ffdc70' },
+    'sunken-necropolis': { sprite: 'portal-desert', color: '#ffdc70' },
+    'scarred-sands': { sprite: 'portal-desert-danger', color: '#ff9c58' },
+};
+const DEFAULT_PORTAL = { sprite: 'portal', color: '#c080ff' };
+
 class CanvasRenderer {
     constructor(canvas) {
         this.canvas = canvas;
@@ -361,19 +372,20 @@ class CanvasRenderer {
         const { ctx } = this;
         const sx = portal.x - this.camera.x;
         const sy = this._groundY() - 70;
+        const look = PORTAL_LOOKS[portal.to] ?? DEFAULT_PORTAL;
 
         // Brighter while hovered, then the animated swirl sprite
         if (hovered) {
             ctx.save();
             ctx.globalAlpha = 0.35;
-            ctx.fillStyle = '#9040ff';
+            ctx.fillStyle = look.color;
             ctx.beginPath(); ctx.ellipse(sx, sy - 10, 46, 60, 0, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
         }
-        this._prop('portal', Math.floor(Date.now() / 120), portal.x);
+        this._prop(look.sprite, Math.floor(Date.now() / 120), portal.x);
 
         // Label
-        ctx.fillStyle = '#c080ff';
+        ctx.fillStyle = look.color;
         ctx.font = 'bold 12px Cinzel, serif';
         ctx.textAlign = 'center';
         const requirement = portal.minLevel ? ` · Lv ${portal.minLevel}` : '';
