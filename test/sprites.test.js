@@ -26,11 +26,16 @@ test('every sprite sheet and item icon the client loads exists on disk', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const { SHEETS, itemIconSrc } = require('../public/js/sprites.js');
-    const { ITEMS } = require('../server/gameData');
+    const { ITEMS, MONSTER_TEMPLATES } = require('../server/gameData');
     const pub = path.join(__dirname, '..', 'public');
     for (const sheet of Object.values(SHEETS)) {
         assert.ok(fs.existsSync(path.join(pub, 'sprites', sheet.src)), sheet.src);
         assert.ok(fs.existsSync(path.join(pub, 'sprites', sheet.src.replace('-sheet.png', '.toml'))), sheet.src);
+    }
+    for (const m of Object.values(MONSTER_TEMPLATES)) {
+        assert.ok(SHEETS[m.sprite], `${m.name}: ${m.sprite}`);
+        const thrown = m.skills?.spear?.sprite;
+        if (thrown) assert.ok(SHEETS[thrown], `${m.name}: ${thrown}`);
     }
     for (const id of Object.keys(ITEMS)) {
         assert.ok(fs.existsSync(path.join(pub, itemIconSrc(id))), id);

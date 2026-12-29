@@ -1259,7 +1259,7 @@ class GameController {
                     Renderer.addDamageNumber(boss.x, boss.y - 175, 'MISSED', 'info');
                     break;
                 case 'spear':
-                    Renderer.addSpear(boss, target);
+                    Renderer.addSpear(boss, target, d.sprite);
                     break;
             }
         });

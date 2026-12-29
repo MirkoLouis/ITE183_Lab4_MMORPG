@@ -12,13 +12,24 @@
  * identifier `Renderer` resolves to the window singleton below, not the class.
  */
 const WORLD_THEMES = ['market', 'town', 'forest', 'deep', 'blighted', 'desert', 'desert-danger', 'arena'];
-const THEME_ASSETS = { blighted: 'deep', desert: 'deep', 'desert-danger': 'deep' };
+const THEME_ASSETS = { blighted: 'deep' };
 
 // Sky colour above the top of the sky tile, per theme
 const SKY_TOP = {
     market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102',
-    blighted: '#100316', desert: '#b97734', 'desert-danger': '#32150e', arena: '#1a0a14',
+    blighted: '#100316', desert: '#3a2238', 'desert-danger': '#2c0e10', arena: '#1a0a14',
 };
+
+// Portal sprite and label colour by destination room; anything else is the purple swirl
+const PORTAL_LOOKS = {
+    'etheryn-town': { sprite: 'portal-town', color: '#80c0ff' },
+    'doomwood-forest': { sprite: 'portal-forest', color: '#80e090' },
+    'deeper-forest': { sprite: 'portal-deep', color: '#ff7890' },
+    'saffron-dunes': { sprite: 'portal-desert', color: '#ffdc70' },
+    'sunken-necropolis': { sprite: 'portal-desert', color: '#ffdc70' },
+    'scarred-sands': { sprite: 'portal-desert-danger', color: '#ff9c58' },
+};
+const DEFAULT_PORTAL = { sprite: 'portal', color: '#c080ff' };
 
 class CanvasRenderer {
     constructor(canvas) {
@@ -162,21 +173,8 @@ class CanvasRenderer {
             }
         }
         this._tileRow(`far-${assetTheme}`, 0, 4, 0.25, horizon);
-        if (key === 'desert' || key === 'desert-danger') {
-            const dangerous = key === 'desert-danger';
-            ctx.fillStyle = dangerous ? 'rgba(119,57,34,0.82)' : 'rgba(210,153,83,0.82)';
-            ctx.beginPath();
-            ctx.ellipse(canvas.width * 0.25 - this.camera.x * 0.12, horizon + 42, canvas.width * 0.72, 96, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = dangerous ? 'rgba(78,34,23,0.92)' : 'rgba(173,111,53,0.88)';
-            ctx.beginPath();
-            ctx.ellipse(canvas.width * 0.86 - this.camera.x * 0.08, horizon + 64, canvas.width * 0.82, 118, 0, 0, Math.PI * 2);
-            ctx.fill();
-        }
         const skyTint = {
             blighted: 'rgba(42,0,48,0.48)',
-            desert: 'rgba(210,133,50,0.34)',
-            'desert-danger': 'rgba(58,17,8,0.62)',
         }[key];
         if (skyTint) {
             ctx.fillStyle = skyTint;
@@ -209,8 +207,6 @@ class CanvasRenderer {
         for (let y = gy; y < canvas.height; y += 32) this._tileRow(`ground-${assetTheme}`, 0, 2, 1, y + 32);
         const groundTint = {
             blighted: 'rgba(54,8,38,0.5)',
-            desert: 'rgba(190,118,36,0.55)',
-            'desert-danger': 'rgba(70,24,10,0.64)',
         }[key];
         if (groundTint) {
             ctx.fillStyle = groundTint;
@@ -265,13 +261,13 @@ class CanvasRenderer {
                 [210, 440, 690, 940, 1190, 1450].forEach(wx => this._prop('skull', 0, wx, 2));
                 break;
             case 'desert':
-                [300, 820, 1380].forEach(wx => this._prop('dead-tree-deep', 0, wx));
+                [300, 820, 1380].forEach(wx => this._prop('cactus-desert', 0, wx));
                 [260, 570, 930, 1240, 1510].forEach(wx => this._prop('skull', 0, wx, 2));
                 [620, 1120].forEach(wx => this._drawTorch(wx));
                 this._drawFog('rgba(196,139,70,0.17)');
                 break;
             case 'desert-danger':
-                [260, 760, 1260].forEach(wx => this._prop('dead-tree-deep', 0, wx));
+                [260, 760, 1260].forEach(wx => this._prop('cactus-desert-danger', 0, wx));
                 [220, 500, 850, 1160, 1460].forEach(wx => this._prop('skull', 0, wx, 2));
                 this._drawGlowingEyes();
                 this._drawFog('rgba(94,30,14,0.55)');
@@ -376,19 +372,20 @@ class CanvasRenderer {
         const { ctx } = this;
         const sx = portal.x - this.camera.x;
         const sy = this._groundY() - 70;
+        const look = PORTAL_LOOKS[portal.to] ?? DEFAULT_PORTAL;
 
         // Brighter while hovered, then the animated swirl sprite
         if (hovered) {
             ctx.save();
             ctx.globalAlpha = 0.35;
-            ctx.fillStyle = '#9040ff';
+            ctx.fillStyle = look.color;
             ctx.beginPath(); ctx.ellipse(sx, sy - 10, 46, 60, 0, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
         }
-        this._prop('portal', Math.floor(Date.now() / 120), portal.x);
+        this._prop(look.sprite, Math.floor(Date.now() / 120), portal.x);
 
         // Label
-        ctx.fillStyle = '#c080ff';
+        ctx.fillStyle = look.color;
         ctx.font = 'bold 12px Cinzel, serif';
         ctx.textAlign = 'center';
         const requirement = portal.minLevel ? ` · Lv ${portal.minLevel}` : '';
@@ -489,7 +486,7 @@ class CanvasRenderer {
             }
 
             // Body: attack frame right after a hit, walk cycle while moving
-            const key = ['goblin_king', 'dead-tree-deep'].includes(m.sprite) ? m.sprite : 'goblin';
+            const key = SHEETS[m.sprite] ? m.sprite : 'goblin';
             const attacking = Date.now() - (this.slashEffects.get(m.id)?.born ?? 0) < 250;
             const frame = attacking ? 'attack'
                 : moving || m.aggro ? (Math.floor(Date.now() / 180) % 2 ? 'walk-2' : 'walk-1') : 'idle';
@@ -858,7 +855,7 @@ class CanvasRenderer {
             // Interpolated glowing orb (or a spear shaft)
             const x = b.fx + (b.tx - b.fx) * p - this.camera.x;
             const y = b.fy + (b.ty - b.fy) * p - this.camera.y;
-            const img = Sprites.getSprite(b.spear ? 'spear' : b.sprite ?? 'arcane-bolt', Math.floor(now / 80));
+            const img = Sprites.getSprite(b.sprite ?? 'arcane-bolt', Math.floor(now / 80));
             if (!img) return true;
             const w = img.width * 3, h = img.height * 3;
             ctx.save();
@@ -904,12 +901,12 @@ class CanvasRenderer {
         });
     }
 
-    /** Spear Toss: a long brown projectile from the boss to its target. */
-    addSpear(from, to) {
+    /** A boss's thrown projectile (spear, thorn, stinger...) flying to its target. */
+    addSpear(from, to, sprite = 'spear') {
         if (!from || !to) return;
         this.projectiles.push({
             fx: from.x, fy: from.y - 100, tx: to.x, ty: to.y - 50,
-            color: '#c0a070', born: Date.now(), spear: true,
+            sprite, born: Date.now(),
         });
     }
 
