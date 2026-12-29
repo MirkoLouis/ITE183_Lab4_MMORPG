@@ -1,0 +1,42 @@
+size = [18, 11]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"s" = "#e0b868"
+"S" = "#a87838"
+"y" = "#fff0b0"
+
+[[frames]]
+name = "frame-1"
+rows = """
+............k.....
+..........kkSkk...
+.ssssss..kSssssk..
+.S.S....kSssSsssk.
+.......kSsSSsSSssk
+ssssssskSsssyySssk
+S.S....kSsSSsSSsSk
+........kSssSssSk.
+..ssssss.kSSsSSk..
+..S.S.....kkSkk...
+............k.....
+"""
+
+[[frames]]
+name = "frame-2"
+rows = """
+............k.....
+..........kkSkk...
+..ssssss.kSssssk..
+..S.S...kSsSSSSsk.
+.......kSssSssSssk
+..ssssssssSsyysSsk
+..S.S..kSsSsSSSSSk
+........kSsssssSk.
+.ssssss..kSSsSSk..
+.S.S......kkSkk...
+............k.....
+"""

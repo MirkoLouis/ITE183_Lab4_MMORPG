@@ -1,0 +1,26 @@
+size = [18, 9]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"o" = "#9a3820"
+"O" = "#5f1d14"
+"l" = "#cf6a34"
+"w" = "#f0e8d0"
+"r" = "#d83048"
+
+[[frames]]
+name = "stinger"
+rows = """
+..................
+...kkkkk..........
+..kOooook.........
+.kOoollkwkkkkkkkk.
+.kOooookwwwwwwrrrk
+.kOooookwkkkkkkkk.
+..kOOOOOk.........
+...kkkkk..........
+..................
+"""

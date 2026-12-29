@@ -1193,7 +1193,7 @@ function bossAct(monster, roomPlayers, now) {
         });
         if (far) {
             use('spear');
-            emitMonsterSkill(monster, 'spear', { targetId: far.id });
+            emitMonsterSkill(monster, 'spear', { targetId: far.id, sprite: sk.spear.sprite });
             bossHit(monster, far, sk.spear.damage);
             return true;
         }

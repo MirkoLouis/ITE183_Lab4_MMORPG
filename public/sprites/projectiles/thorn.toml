@@ -1,0 +1,21 @@
+size = [20, 7]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"B" = "#4c2830"
+"r" = "#e03058"
+
+[[frames]]
+name = "thorn"
+rows = """
+....k...............
+..kkrkk.............
+.kBkkrrkkrrrrrkkkkk.
+.kBBBkkBBkkBBBrrrrBk
+.kBkkkkkkrrkkkkkkkk.
+..k....krkk.........
+........k...........
+"""
