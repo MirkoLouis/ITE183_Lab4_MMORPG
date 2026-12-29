@@ -16,11 +16,11 @@ A real-time multiplayer 2D side-scrolling RPG in the browser, with parties, voic
 </div>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="100%" alt="A mage casting Meteor Strike at goblins in Doomwood Forest" />
+  <img src="docs/images/hero.png" width="100%" alt="A mage and a warrior fighting the Mummy Pharaoh in the Sunken Necropolis as a meteor falls" />
 </p>
 
 <p align="center">
-  <a href="#about">About</a> · <a href="#screenshots">Screenshots</a> · <a href="#features">Features</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#architecture">Architecture</a> · <a href="#getting-started">Getting Started</a> · <a href="#configuration">Configuration</a> · <a href="#usage">Usage</a>
+  <a href="#about">About</a> · <a href="#group-members">Group Members</a> · <a href="#screenshots">Screenshots</a> · <a href="#features">Features</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#architecture">Architecture</a> · <a href="#getting-started">Getting Started</a> · <a href="#configuration">Configuration</a> · <a href="#usage">Usage</a>
 </p>
 
 ---
@@ -28,6 +28,15 @@ A real-time multiplayer 2D side-scrolling RPG in the browser, with parties, voic
 ## About
 
 ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players sign in with Google or GitHub, pick a class, explore rooms, fight goblins together, take quests, trade at shops, and fight each other in arena matches (1v1 up to 4v4). The hero is saved to the account, so it is still there on the next visit.
+
+## Group Members
+
+| Member | GitHub | Contributions |
+|---|---|---|
+| Mark Leo Bagood | [@MirkoLouis](https://github.com/MirkoLouis) | The original game (server, combat, rooms, quests and shops), dev and prod run modes with separate saves, sign-in by hero name in dev, PR merges |
+| Jevoel Orbilla | [@Jevoel16](https://github.com/Jevoel16) | Google and GitHub sign-in, storybook, origins, traits and companions, pixel-art sprites, click-to-cast controls, parties with voice chat, team arena, WebGL2 rendering, online play through Cloudflare, phone controls, README and docs |
+| Chris Kibra | [@kibrachris](https://github.com/kibrachris) | Quest Log window, walk speed in the stats, arena preparation (cooldown reset and free potions) |
+| Alsodais Manonguiring | [@orcaaa01](https://github.com/orcaaa01) | Blighted forest and desert rooms with their monsters and bosses, level cap of 15, portals that open after boss kills, inventory window with stacked items, colour sliders and class picker in hero creation |
 
 ## Screenshots
 
@@ -40,12 +49,28 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
     <td width="50%" align="center"><b>Storybook</b><br><a href="docs/images/storybook.png"><img src="docs/images/storybook.png" width="100%" alt="First storybook page, The Celestial Accord, with a pixel-art dragon"></a></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><b>Hero creation</b><br><a href="docs/images/hero-creation.png"><img src="docs/images/hero-creation.png" width="100%" alt="Hero creation with a mage preview, colour, skin and hair choices"></a></td>
-    <td width="50%" align="center"><b>Etheryn Town</b><br><a href="docs/images/town.png"><img src="docs/images/town.png" width="100%" alt="A mage and her fox next to Seraphel and the fountain in Etheryn Town"></a></td>
+    <td width="50%" align="center"><b>Hero creation</b><br><a href="docs/images/hero-creation.png"><img src="docs/images/hero-creation.png" width="100%" alt="Class step of hero creation with a mage preview and the four mage skills"></a></td>
+    <td width="50%" align="center"><b>Etheryn Town</b><br><a href="docs/images/town.png"><img src="docs/images/town.png" width="100%" alt="A mage and her fox beside the fountain, with a gold portal to Saffron Dunes and a green one to Doomwood Forest"></a></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><b>Party</b><br><a href="docs/images/party.png"><img src="docs/images/party.png" width="100%" alt="Party panel with two members and the Join voice button"></a></td>
-    <td width="50%" align="center"><b>Arena match</b><br><a href="docs/images/arena.png"><img src="docs/images/arena.png" width="100%" alt="A mage and a paladin facing off in The Ashen Arena"></a></td>
+    <td width="50%" align="center"><b>Party</b><br><a href="docs/images/party.png"><img src="docs/images/party.png" width="100%" alt="Party panel with two members, and another party standing by the fountain"></a></td>
+    <td width="50%" align="center"><b>Arena match</b><br><a href="docs/images/arena.png"><img src="docs/images/arena.png" width="100%" alt="A 2v2 match in The Ashen Arena with a meteor falling"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Inventory</b><br><a href="docs/images/inventory.png"><img src="docs/images/inventory.png" width="100%" alt="Inventory window with equipped gear on the left and stacked items on the right"></a></td>
+    <td width="50%" align="center"><b>Quest log</b><br><a href="docs/images/quest-log.png"><img src="docs/images/quest-log.png" width="100%" alt="Quest Log with The Heart of Gloamroot in progress and two finished quests"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Gloamroot Thicket</b><br><a href="docs/images/gloamroot.png"><img src="docs/images/gloamroot.png" width="100%" alt="A warrior fighting a Briar Treant between two Blighted Goblins"></a></td>
+    <td width="50%" align="center"><b>Thornheart Hollow</b><br><a href="docs/images/thornheart.png"><img src="docs/images/thornheart.png" width="100%" alt="A paladin facing the Thornheart Ancient"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Saffron Dunes</b><br><a href="docs/images/dunes.png"><img src="docs/images/dunes.png" width="100%" alt="A paladin fighting mummies between cacti and pyramids"></a></td>
+    <td width="50%" align="center"><b>Sunken Necropolis</b><br><a href="docs/images/necropolis.png"><img src="docs/images/necropolis.png" width="100%" alt="A mage facing the Mummy Pharaoh"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Scorched Burrow</b><br><a href="docs/images/burrow.png"><img src="docs/images/burrow.png" width="100%" alt="A healer facing the Scorpion Monarch"></a></td>
+    <td width="50%" align="center"><b>Phone</b><br><a href="docs/images/phone.png"><img src="docs/images/phone.png" width="100%" alt="The game on a phone with walk arrows and panel buttons"></a></td>
   </tr>
 </table>
 
